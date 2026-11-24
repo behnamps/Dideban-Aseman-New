@@ -1,0 +1,16 @@
+# Ignore everything
+*
+
+# Allow gitignore
+!/.gitignore
+
+# Allow Script folder
+!/Assets/
+!/Assets/Script/
+!/Assets/Script/**/
+
+# Allow C# Script
+!/Assets/Script/**/*.cs
+
+# Allow script metadata
+!/Assets/Script/**/*.cs.meta
