@@ -25,6 +25,8 @@ public class LevelData : ScriptableObject
     [Header("هزینه‌ی هر بار ورود")]
     public int entryFee;            // سکه‌ای که با هر بار زدن دکمه‌ی شروع کم می‌شود (0 یعنی رایگان)
 
+    [Range(1, 4)] public int randomWeaponCount = 1;   // تعداد سلاح هر مرحله (مرحله ۱: یک، مرحله ۲: دو)
+
     [Header("پاداش برد")]
     public int winScore = 300;   // امتیاز برد
     public int winGold = 150;    // سکه برد
