@@ -35,14 +35,14 @@ public class RoundManager : MonoBehaviour
     public UpgradeData healthUpgrade;    // HP پایگاه
 
     [Header("مهمات پایه‌ی هر دور (قبل از ارتقا)")]
-    [Tooltip("به ترتیب شماره‌ی سلاح: 0 تیربار، 1 توپ 40 میلی‌متری، 2 راکت، 3 هومینگ")]
+    [Tooltip("به ترتیب شماره‌ی سلاح: 0 اتوکنون، 1 هوی‌کنون، 2 راکت لانچر، 3 هومینگ میسل")]
     public int[] baseAmmo = new int[DataManager.WeaponCount] { 200, 10, 5, 4 };
 
     [Header("بررسی باخت پس از آخرین شلیک")]
     [Min(0f)] public float ammoFailureCheckDelay = 2f; // فرصت برخورد آخرین گلوله یا موشک
 
     [Header("دمیج پایه‌ی هر سلاح (قبل از ارتقا)")]
-    [Tooltip("به ترتیب شماره‌ی سلاح (0 تیربار، 1 توپ 40، 2 راکت، 3 هومینگ)؛ مقدار فعلی Inspector هر سلاح را اینجا بنویس")]
+    [Tooltip("به ترتیب شماره‌ی سلاح (0 اتوکنون، 1 هوی‌کنون، 2 راکت لانچر، 3 هومینگ میسل)؛ مقدار فعلی Inspector هر سلاح را اینجا بنویس")]
     public float[] baseDamage = new float[DataManager.WeaponCount];
 
     [Header("پایگاه")]
@@ -235,6 +235,19 @@ public class RoundManager : MonoBehaviour
         }
 
         return total;
+    }
+
+    // نسخه‌ی مخصوص نوع دکمه‌ی شلیک؛ ترتیب enum با شماره‌ی سلاح‌ها هماهنگ است.
+    public bool TryConsumeAmmo(FireButtonType weaponType)
+    {
+        switch (weaponType)
+        {
+            case FireButtonType.AutoCannon: return TryConsumeAmmo(0);
+            case FireButtonType.HeavyCannon: return TryConsumeAmmo(1);
+            case FireButtonType.Rocket: return TryConsumeAmmo(2);
+            case FireButtonType.HomingMissile: return TryConsumeAmmo(3);
+            default: return false;
+        }
     }
 
     // قبل از اجرای هر شلیک موفق صدا زده شود؛ اگر مهمات تمام شده باشد اجازه‌ی شلیک نمی‌دهد.
