@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-// مدیر داده: تنها نقطه‌ی ذخیره و خواندن سکه، امتیاز، مهمات و باز بودن مرحله‌ها
+// مدیر داده: تنها نقطه‌ی ذخیره و خواندن سکه، امتیاز، ارتقاها و باز بودن مرحله‌ها
 // بقیه‌ی اسکریپت‌ها فقط از این کلاس استفاده می‌کنند
 // در آینده برای آنلاین شدن فقط داخل همین کلاس را عوض می‌کنیم
 public static class DataManager
@@ -9,7 +9,7 @@ public static class DataManager
     // نام کلیدهای ذخیره‌سازی
     private const string GoldKey = "gold";
     private const string ScoreKey = "score";
-    private const string AmmoKeyPrefix = "ammo_";
+    private const string UpgradeLevelPrefix = "upgrade_level_";
     private const string LevelUnlockedPrefix = "level_unlocked_";
     private const string GiftGivenKey = "first_gift_given";
 
@@ -25,6 +25,15 @@ public static class DataManager
     // تیربار 0، راکت 1، رهگیر 2، توپ 40 میلی‌متری 3
     public const int WeaponCount = 4;
 
+    // شناسه‌ی ارتقاها (ثابت بمانند و بعد از انتشار تغییر نکنند)
+    public const int UpgradeWeapons = 0;   // ارتقای دمیج همه‌ی سلاح‌ها
+    public const int UpgradeAmmo = 1;      // ارتقای مهمات پایه‌ی هر دور
+    public const int UpgradeBase = 2;      // ارتقای سلامتی پایگاه
+    public const int UpgradeCount = 3;
+
+    // سقف ایمنی برای سطح ارتقا (سقف واقعی هر ارتقا در UpgradeData است)
+    private const int MaxUpgradeLevel = 999;
+
     // سقف مقدار، برای جلوگیری از سرریز عدد
     private const int MaxValue = 999999999;
 
@@ -32,7 +41,7 @@ public static class DataManager
     public static event Action<int> OnGoldChanged;
     public static event Action<int> OnScoreChanged;
     public static event Action<int> OnLevelUnlocked;
-    public static event Action<int, int> OnAmmoChanged;   // شماره‌ی سلاح، مقدار جدید
+    public static event Action<int, int> OnUpgradeChanged;   // شناسه‌ی ارتقا، سطح جدید
     public static event Action<int> OnKillsChanged;
 
 
@@ -118,61 +127,39 @@ public static class DataManager
     }
 
     // ------------------------------------------------------------
-    // مهمات خریداری‌شده (برای هر سلاح جدا)
+    // ارتقاهای دائمی (فقط سطح هر ارتقا ذخیره می‌شود)
+    // قیمت و مقدار هر سطح در UpgradeData حساب می‌شود
     // ------------------------------------------------------------
 
-    // خواندن مهمات ذخیره‌شده‌ی یک سلاح
-    public static int GetAmmo(int weaponId)
+    // خواندن سطح فعلی یک ارتقا (سطح 0 یعنی هنوز ارتقا نخورده)
+    public static int GetUpgradeLevel(int upgradeId)
     {
-        if (!IsValidWeapon(weaponId)) return 0;
+        if (!IsValidUpgrade(upgradeId)) return 0;
 
-        return SecurePrefs.GetInt(AmmoKeyPrefix + weaponId, 0);
+        int level = SecurePrefs.GetInt(UpgradeLevelPrefix + upgradeId, 0);
+
+        return Math.Max(0, Math.Min(level, MaxUpgradeLevel));
     }
 
-    // اضافه کردن مهمات به یک سلاح (بعد از خرید یا هدیه)
-    public static void AddAmmo(int weaponId, int amount)
+    // نوشتن سطح جدید ارتقا (بین صفر و سقف ایمنی)
+    // چک کردن سقف واقعی و کم کردن سکه کار صفحه‌ی ارتقاست
+    public static void SetUpgradeLevel(int upgradeId, int level)
     {
-        if (!IsValidWeapon(weaponId)) return;
-        if (amount <= 0) return;
+        if (!IsValidUpgrade(upgradeId)) return;
 
-        SetAmmo(weaponId, (long)GetAmmo(weaponId) + amount);
-    }
+        int finalLevel = Math.Max(0, Math.Min(level, MaxUpgradeLevel));
 
-    // مصرف مهمات؛ اگر کافی نبود false برمی‌گرداند
-    public static bool TrySpendAmmo(int weaponId, int amount)
-    {
-        if (!IsValidWeapon(weaponId)) return false;
-        if (amount <= 0) return false;
-        if (GetAmmo(weaponId) < amount) return false;
-
-        SetAmmo(weaponId, (long)GetAmmo(weaponId) - amount);
-        return true;
-    }
-
-    // نوشتن مستقیم مقدار مهمات (برای ذخیره‌ی باقی‌مانده‌ی آخر دور)
-    public static void SetAmmoDirect(int weaponId, int value)
-    {
-        if (!IsValidWeapon(weaponId)) return;
-
-        SetAmmo(weaponId, value);
-    }
-
-    // ذخیره‌ی مقدار نهایی مهمات (بین صفر و سقف)
-    private static void SetAmmo(int weaponId, long value)
-    {
-        int finalValue = (int)Math.Max(0, Math.Min(value, MaxValue));
-
-        SecurePrefs.SetInt(AmmoKeyPrefix + weaponId, finalValue);
+        SecurePrefs.SetInt(UpgradeLevelPrefix + upgradeId, finalLevel);
         SecurePrefs.Save();
 
-        if (OnAmmoChanged != null)
-            OnAmmoChanged(weaponId, finalValue);
+        if (OnUpgradeChanged != null)
+            OnUpgradeChanged(upgradeId, finalLevel);
     }
 
-    // بررسی معتبر بودن شماره‌ی سلاح
-    private static bool IsValidWeapon(int weaponId)
+    // بررسی معتبر بودن شناسه‌ی ارتقا
+    private static bool IsValidUpgrade(int upgradeId)
     {
-        return weaponId >= 0 && weaponId < WeaponCount;
+        return upgradeId >= 0 && upgradeId < UpgradeCount;
     }
 
     // ------------------------------------------------------------
@@ -210,7 +197,7 @@ public static class DataManager
         return SecurePrefs.GetBool(GiftGivenKey, false);
     }
 
-    // ثبت اینکه هدیه داده شد (فقط GiftManager صدا می‌زند)
+    // ثبت اینکه هدیه داده شد (فقط FirstTimeGift صدا می‌زند)
     public static void MarkFirstGiftGiven()
     {
         SecurePrefs.SetBool(GiftGivenKey, true);
@@ -266,8 +253,11 @@ public static class DataManager
         SecurePrefs.Save();
     }
 
-    // آیا داستان قبلاً خریداری شده است؟
-    // بررسی خریداری شدن پرونده
+    // ------------------------------------------------------------
+    // داستان (پرونده‌ها)
+    // ------------------------------------------------------------
+
+    // آیا داستان (پرونده) قبلاً خریداری شده است؟
     public static bool IsStoryPurchased(string storyId)
     {
         if (string.IsNullOrEmpty(storyId)) return false;
@@ -284,6 +274,4 @@ public static class DataManager
         SecurePrefs.SetBool(StoryPurchasedPrefix + storyId, true);
         SecurePrefs.Save();
     }
-
-
 }
