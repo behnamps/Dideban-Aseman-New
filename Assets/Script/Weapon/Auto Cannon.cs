@@ -6,7 +6,6 @@ public class AutoCannon : MonoBehaviour
     [Header("Auto Cannon - 30mm")]
     private float damage;
     public float fireRate;
-    private int magazineSize;
     public float spreadAngle;
     public float range;
     public float bulletSpeed;
@@ -37,7 +36,6 @@ public class AutoCannon : MonoBehaviour
     public RecoilProfile recoilProfile;
 
     private float fireTimer;
-    private int currentAmmo;
     private InputManager input;
 
 
@@ -45,8 +43,6 @@ public class AutoCannon : MonoBehaviour
     private void Start()
     {
         damage = RoundManager.Instance.GetDamage(0);
-        magazineSize = RoundManager.Instance.GetStartAmmo(0);
-        currentAmmo = magazineSize;
         input = InputManager.instance;
 
         UpdateAmmoUI();
@@ -59,7 +55,7 @@ public class AutoCannon : MonoBehaviour
         bool wantsToFire =
             InputManager.instance != null && input.key_M || input.IsFireButtonPressed(FireButtonType.AutoCannon);
 
-        if (wantsToFire && fireTimer >= fireRate && currentAmmo > 0)
+        if (wantsToFire && fireTimer >= fireRate && RoundManager.Instance.GetRemainingAmmo(0) > 0)
         {
             // فقط بعد از شلیک واقعی، کراس‌هیر باز می‌شه
             if (CrossHairUI.Instance != null)
@@ -86,23 +82,19 @@ public class AutoCannon : MonoBehaviour
         bool rightFired = false;
 
         // شلیک مسلسل سمت چپ
-        if (currentAmmo > 0 && firePoint != null)
+        if (RoundManager.Instance.GetRemainingAmmo(0) > 0 && firePoint != null)
         {
             leftFired = FireBullet(firePoint, aimPoint);
 
-            if (leftFired)
-                currentAmmo--;
         }
 
         // از مرحله دوم، شلیک مسلسل سمت راست
         if (currentStage >= secondGunUnlockStage &&
-            currentAmmo > 0 &&
+            RoundManager.Instance.GetRemainingAmmo(0) > 0 &&
             rightFirePoint != null)
         {
             rightFired = FireBullet(rightFirePoint, aimPoint);
 
-            if (rightFired)
-                currentAmmo--;
         }
 
         // اگر هیچ گلوله‌ای شلیک نشد
@@ -169,6 +161,12 @@ public class AutoCannon : MonoBehaviour
             return false;
         }
 
+        if (!RoundManager.Instance.TryLaunchProjectile(FireButtonType.AutoCannon))
+        {
+            bulletObject.SetActive(false);
+            return false;
+        }
+
         bullet.Initialize(
             damage,
             bulletSpeed,
@@ -200,7 +198,7 @@ public class AutoCannon : MonoBehaviour
     private void UpdateAmmoUI()
     {
         if (weaponAmmoText != null)
-            weaponAmmoText.text = currentAmmo.ToString();
+            weaponAmmoText.text = RoundManager.Instance.GetRemainingAmmo(0).ToString();
     }
 
     // برای تغییر مرحله از طریق Level Manager
