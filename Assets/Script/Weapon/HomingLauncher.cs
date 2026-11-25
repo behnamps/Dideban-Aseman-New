@@ -7,7 +7,6 @@ public class HomingLauncher : MonoBehaviour
 {
     [Header("Launcher")]
     public float fireRate = 2f;
-    public int magazineSize;
 
     [Header("Missile Settings")]
     public HomingMissile.Settings missileSettings = new HomingMissile.Settings();
@@ -58,7 +57,6 @@ public class HomingLauncher : MonoBehaviour
     {
         cam = Camera.main;
         missileSettings.damage = RoundManager.Instance.GetDamage(3);
-        magazineSize = RoundManager.Instance.GetStartAmmo(3);
         input = InputManager.instance;
 
         UpdateAmmoUI();
