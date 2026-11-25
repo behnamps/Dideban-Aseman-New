@@ -230,16 +230,17 @@ public class MenuUIManager : MonoBehaviour
     }
 
     // متن قوانین (برد، باخت، دشمن‌ها، مهمات)؛ اعداد از LevelData خوانده می‌شود
+    // متن قوانین (برد، باخت، دشمن‌ها، مهمات)؛ اعداد از LevelData خوانده می‌شود
     private string BuildRulesText(LevelData info)
     {
         string text = "پاداش و قوانین:";
 
-        // برد
-        text += "\n• برد: بین " + info.winScoreMin + " تا " + info.winScoreMax + " امتیاز"
-              + " و بین " + info.winGoldMin + " تا " + info.winGoldMax + " سکه";
+        // برد (عدد ثابت)
+        text += "\n• برد: " + info.winScore + " امتیاز"
+              + " و " + info.winGold + " سکه";
 
-        // باخت (فقط امتیاز)
-        text += "\n• باخت: بین " + info.loseScoreMin + " تا " + info.loseScoreMax + " امتیاز از شما کم می‌شود (سکه کم نمی‌شود)";
+        // باخت (فقط امتیاز، عدد ثابت)
+        text += "\n• باخت: " + info.loseScore + " امتیاز از شما کم می‌شود (سکه کم نمی‌شود)";
 
         // دشمن‌ها (بدون عدد)
         text += "\n• نابودی هر دشمن، بسته به نوع آن، سکه می‌دهد";
