@@ -65,6 +65,10 @@ public class MissionManager : MonoBehaviour
     // ---------------------------------------------------------
     public void TogglePause()
     {
+        // بعد از پایان مرحله، حتی در فاصله‌ی کوتاه قبل از نمایش پنل هم توقف فعال نشود.
+        if (gameEnded)
+            return;
+
         // وقتی پنل برد یا باخت باز است، کلید Esc کاری نکند
         if (losePanel.activeSelf || victoryPanel.activeSelf)
             return;
@@ -130,7 +134,7 @@ public class MissionManager : MonoBehaviour
 
     private IEnumerator ShowLosePanel()
     {
-        yield return new WaitForSeconds(1f);
+        yield return new WaitForSecondsRealtime(1f);
         Time.timeScale = 0f;
 
         if (losePanel != null)
