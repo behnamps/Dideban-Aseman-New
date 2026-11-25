@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -37,6 +38,9 @@ public class RoundManager : MonoBehaviour
     [Tooltip("به ترتیب شماره‌ی سلاح: 0 تیربار، 1 توپ 40 میلی‌متری، 2 راکت، 3 هومینگ")]
     public int[] baseAmmo = new int[DataManager.WeaponCount] { 200, 10, 5, 4 };
 
+    [Header("بررسی باخت پس از آخرین شلیک")]
+    [Min(0f)] public float ammoFailureCheckDelay = 2f; // فرصت برخورد آخرین گلوله یا موشک
+
     [Header("دمیج پایه‌ی هر سلاح (قبل از ارتقا)")]
     [Tooltip("به ترتیب شماره‌ی سلاح (0 تیربار، 1 توپ 40، 2 راکت، 3 هومینگ)؛ مقدار فعلی Inspector هر سلاح را اینجا بنویس")]
     public float[] baseDamage = new float[DataManager.WeaponCount];
@@ -54,6 +58,8 @@ public class RoundManager : MonoBehaviour
     // وضعیت این دور
     private bool[] weaponActive = new bool[DataManager.WeaponCount];
     private int[] startAmmo = new int[DataManager.WeaponCount];
+    private int[] remainingAmmo = new int[DataManager.WeaponCount];
+    private Coroutine ammoFailureCheckRoutine;
     private int firstWeapon = 0;
     private float damageMultiplier = 1f;
     private int baseHp = 100;
@@ -109,6 +115,9 @@ public class RoundManager : MonoBehaviour
                 startAmmo[i] = Mathf.RoundToInt(baseAmmo[i] * ammoMultiplier);
             else
                 startAmmo[i] = 0;
+
+            // مهمات باقی‌مانده در ابتدا برابر مهمات شروع است.
+            remainingAmmo[i] = startAmmo[i];
         }
 
         // هشدار: اگر دمیج پایه‌ی یک سلاح فعال را فراموش کردی بنویسی
@@ -205,6 +214,65 @@ public class RoundManager : MonoBehaviour
         if (weaponId < 0 || weaponId >= DataManager.WeaponCount) return 0;
 
         return startAmmo[weaponId];
+    }
+
+    // مهمات باقی‌مانده‌ی سلاح (۰ اتوکنون، ۱ هوی‌کنون، ۲ راکت، ۳ موشک هدایت‌شونده)
+    public int GetRemainingAmmo(int weaponId)
+    {
+        if (weaponId < 0 || weaponId >= DataManager.WeaponCount) return 0;
+        return remainingAmmo[weaponId];
+    }
+
+    // مجموع مهمات باقی‌مانده‌ی تمام سلاح‌های فعال
+    public int GetTotalRemainingAmmo()
+    {
+        int total = 0;
+
+        for (int i = 0; i < DataManager.WeaponCount; i++)
+        {
+            if (weaponActive[i])
+                total += remainingAmmo[i];
+        }
+
+        return total;
+    }
+
+    // قبل از اجرای هر شلیک موفق صدا زده شود؛ اگر مهمات تمام شده باشد اجازه‌ی شلیک نمی‌دهد.
+    public bool TryConsumeAmmo(int weaponId)
+    {
+        if (!IsWeaponActive(weaponId)) return false;
+        if (remainingAmmo[weaponId] <= 0) return false;
+        if (MissionManager.instance != null && MissionManager.instance.gameEnded) return false;
+        if (Victory.instance == null || !Victory.instance.gameActive) return false;
+
+        remainingAmmo[weaponId]--;
+
+        // فقط وقتی مهمات همه‌ی سلاح‌های فعال تمام شد، احتمال باخت بررسی می‌شود.
+        if (GetTotalRemainingAmmo() == 0 && ammoFailureCheckRoutine == null)
+            ammoFailureCheckRoutine = StartCoroutine(CheckAmmoFailureAfterDelay());
+
+        return true;
+    }
+
+    private IEnumerator CheckAmmoFailureAfterDelay()
+    {
+        // به آخرین گلوله/موشک فرصت می‌دهیم به هدف برسد.
+        if (ammoFailureCheckDelay > 0f)
+            yield return new WaitForSeconds(ammoFailureCheckDelay);
+
+        ammoFailureCheckRoutine = null;
+        CheckAmmoFailure();
+    }
+
+    // پس از برخورد گلوله هم صدا زده می‌شود تا نتیجه‌ی آخرین شلیک بررسی شود.
+    public void CheckAmmoFailure()
+    {
+        if (roundEnded || GetTotalRemainingAmmo() > 0) return;
+        if (MissionManager.instance == null) return;
+        if (MissionManager.instance.gameEnded || MissionManager.instance.AllEnemys <= 0) return;
+        if (Victory.instance == null || !Victory.instance.gameActive) return;
+
+        MissionManager.instance.LoseBecauseNoAmmo();
     }
 
     // دمیج نهایی یک سلاح = دمیج پایه‌ی همان سلاح × ضریب ارتقا
