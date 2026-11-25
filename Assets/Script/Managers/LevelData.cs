@@ -26,14 +26,11 @@ public class LevelData : ScriptableObject
     public int entryFee;            // سکه‌ای که با هر بار زدن دکمه‌ی شروع کم می‌شود (0 یعنی رایگان)
 
     [Header("پاداش برد")]
-    public int winScoreMin = 200;   // کمترین امتیاز بعد از برد
-    public int winScoreMax = 300;   // بیشترین امتیاز بعد از برد
-    public int winGoldMin = 100;    // کمترین سکه بعد از برد
-    public int winGoldMax = 150;    // بیشترین سکه بعد از برد
+    public int winScore = 300;   // امتیاز برد
+    public int winGold = 150;    // سکه برد
 
     [Header("جریمه‌ی باخت (فقط امتیاز)")]
-    public int loseScoreMin = 50;   // کمترین امتیازی که کم می‌شود
-    public int loseScoreMax = 100;  // بیشترین امتیازی که کم می‌شود
+    public int loseScore = 50;   //  امتیازی که کم می‌شود
 
     // سکه‌ی هر دشمن در دیتای خود دشمن است و اینجا نیست
 }
