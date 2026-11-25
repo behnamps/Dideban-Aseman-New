@@ -103,6 +103,10 @@ public class Enemy : MonoBehaviour
             HitMarker.Show(true);
 
             Die();
+
+            if (RoundManager.Instance != null)
+                RoundManager.Instance.CheckAmmoFailure();
+
             return;
         }
 
@@ -112,6 +116,9 @@ public class Enemy : MonoBehaviour
         // دشمن هنوز زنده است، پس واکنش ضربه نشان بده
         if (hitReaction != null)
             hitReaction.OnHit(hitStrength);
+
+        if (RoundManager.Instance != null)
+            RoundManager.Instance.CheckAmmoFailure();
     }
 
     // پر کردن نوار سلامت بر اساس جون فعلی
