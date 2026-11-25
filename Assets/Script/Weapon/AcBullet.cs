@@ -12,10 +12,12 @@ public class AcBullet : MonoBehaviour
     private float damage;
     private float remainingRange;
     private Vector3 velocity;
+    private bool isTracked;
 
     // توسط AutoCannon بعد از Get از پول صدا زده می‌شود
     public void Initialize(float damage, float speed, float range, Vector3 direction)
     {
+        isTracked = true;
         this.damage = damage;
         remainingRange = range;
         velocity = direction.normalized * speed;
@@ -69,6 +71,14 @@ public class AcBullet : MonoBehaviour
 
     private void Deactivate()
     {
+        if (isTracked)
+        {
+            isTracked = false;
+
+            if (RoundManager.Instance != null)
+                RoundManager.Instance.CompletePlayerProjectile();
+        }
+
         gameObject.SetActive(false);
     }
 }
