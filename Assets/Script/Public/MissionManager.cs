@@ -40,6 +40,7 @@ public class MissionManager : MonoBehaviour
     [Header("UI Elements")]
     public GameObject controllFreack;
     public Text allEnemysText;
+    [SerializeField] private Text loseReasonText; // متن دلیل باخت داخل پنل باخت
 
 
     [Header("All Enemys")]
@@ -101,6 +102,39 @@ public class MissionManager : MonoBehaviour
             gameEnded = true;
             StartCoroutine(Finish_Mission());
         }
+    }
+
+    // باخت به دلیل تمام‌شدن مهمات در حالی که هنوز دشمن باقی مانده است
+    public void LoseBecauseNoAmmo()
+    {
+        if (gameEnded || AllEnemys <= 0)
+            return;
+
+        gameEnded = true;
+        activePause = false;
+
+        if (Victory.instance != null)
+            Victory.instance.gameActive = false;
+
+        if (controllFreack != null)
+            controllFreack.SetActive(false);
+
+        if (pausePanel != null)
+            pausePanel.SetActive(false);
+
+        if (loseReasonText != null)
+            loseReasonText.text = "شما موفق نشدید!\nمهمات شما تمام شد و هنوز دشمن باقی مانده است.";
+
+        StartCoroutine(ShowLosePanel());
+    }
+
+    private IEnumerator ShowLosePanel()
+    {
+        yield return new WaitForSeconds(1f);
+        Time.timeScale = 0f;
+
+        if (losePanel != null)
+            losePanel.SetActive(true);
     }
 
     // ---------------------------------------------------------
