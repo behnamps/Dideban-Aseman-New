@@ -48,11 +48,11 @@ public class RoundManager : MonoBehaviour
     [Header("پایگاه")]
     public int baseHpFallback = 100;     // اگر پروفایل سلامت خالی بود، این HP استفاده می‌شود
 
-    [Header("سلاح‌ها (به ترتیب شماره‌ی سلاح: تیربار، توپ 40، راکت، هومینگ)")]
+    [Header("سلاح‌ها (به ترتیب شماره‌ی سلاح: اتوکنون، هوی‌کنون، راکت لانچر، هومینگ میسل)")]
     public WeaponSlot[] weapons = new WeaponSlot[DataManager.WeaponCount];
 
-    // شماره‌ی سلاح‌های مستقل (می‌توانند تنها بیایند): تیربار 0، توپ 40 شماره 1، راکت 2
-    // هومینگ (شماره 3) وابسته است و هیچ‌وقت تنها نمی‌آید
+    // شماره‌ی سلاح‌های مستقل (می‌توانند تنها بیایند): اتوکنون 0، هوی‌کنون 1، راکت لانچر 2
+    // هومینگ میسل (شماره 3) وابسته است و هیچ‌وقت تنها نمی‌آید
     private static readonly int[] IndependentWeapons = { 0, 1, 2 };
 
     // وضعیت این دور
@@ -216,7 +216,7 @@ public class RoundManager : MonoBehaviour
         return startAmmo[weaponId];
     }
 
-    // مهمات باقی‌مانده‌ی سلاح (۰ اتوکنون، ۱ هوی‌کنون، ۲ راکت، ۳ موشک هدایت‌شونده)
+    // مهمات باقی‌مانده‌ی سلاح (۰ اتوکنون، ۱ هوی‌کنون، ۲ راکت لانچر، ۳ هومینگ میسل)
     public int GetRemainingAmmo(int weaponId)
     {
         if (weaponId < 0 || weaponId >= DataManager.WeaponCount) return 0;
