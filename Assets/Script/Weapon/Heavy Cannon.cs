@@ -6,7 +6,6 @@ public class HeavyCannon : MonoBehaviour
     [Header("Heavy Cannon - 30mm")]
     private float damage;
     public float fireRate;
-    private int magazineSize;
     public float spreadAngle;
     public float range;
     public float bulletSpeed;
@@ -34,15 +33,11 @@ public class HeavyCannon : MonoBehaviour
     public RecoilProfile recoilProfile;
 
     private float fireTimer;
-    private int currentAmmo;
     private InputManager input;
 
     private void Start()
     {
         damage = RoundManager.Instance.GetDamage(1);
-        magazineSize = RoundManager.Instance.GetStartAmmo(1);
-
-        currentAmmo = magazineSize;
         input = InputManager.instance;
 
         UpdateAmmoUI();
@@ -55,7 +50,7 @@ public class HeavyCannon : MonoBehaviour
         bool wantsToFire =
             InputManager.instance != null && input.key_M || input.IsFireButtonPressed(FireButtonType.HeavyCannon);
 
-        if (wantsToFire && fireTimer >= fireRate && currentAmmo > 0)
+        if (wantsToFire && fireTimer >= fireRate && RoundManager.Instance.GetRemainingAmmo(1) > 0)
         {
             // فقط بعد از شلیک واقعی، کراس‌هیر باز می‌شه
             if (CrossHairUI.Instance != null)
@@ -81,12 +76,10 @@ public class HeavyCannon : MonoBehaviour
         bool leftFired = false;
 
         // شلیک مسلسل سمت چپ
-        if (currentAmmo > 0 && firePoint != null)
+        if (RoundManager.Instance.GetRemainingAmmo(1) > 0 && firePoint != null)
         {
             leftFired = FireBullet(firePoint, aimPoint);
 
-            if (leftFired)
-                currentAmmo--;
         }
 
         // اگر هیچ گلوله‌ای شلیک نشد
@@ -153,6 +146,12 @@ public class HeavyCannon : MonoBehaviour
             return false;
         }
 
+        if (!RoundManager.Instance.TryLaunchProjectile(FireButtonType.HeavyCannon))
+        {
+            bulletObject.SetActive(false);
+            return false;
+        }
+
         bullet.Initialize(
             damage,
             bulletSpeed,
@@ -184,7 +183,7 @@ public class HeavyCannon : MonoBehaviour
     private void UpdateAmmoUI()
     {
         if (weaponAmmoText != null)
-            weaponAmmoText.text = currentAmmo.ToString();
+            weaponAmmoText.text = RoundManager.Instance.GetRemainingAmmo(1).ToString();
     }
 
 }

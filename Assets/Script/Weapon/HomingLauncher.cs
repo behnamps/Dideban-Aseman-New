@@ -7,7 +7,6 @@ public class HomingLauncher : MonoBehaviour
 {
     [Header("Launcher")]
     public float fireRate = 2f;
-    public int magazineSize;
 
     [Header("Missile Settings")]
     public HomingMissile.Settings missileSettings = new HomingMissile.Settings();
@@ -49,7 +48,6 @@ public class HomingLauncher : MonoBehaviour
     private readonly List<Enemy> lockedTargets = new List<Enemy>();
     private float fireTimer;
     private float scanTimer;
-    private int currentAmmo;
     private bool isFiring;
     private Camera cam;
 
@@ -59,7 +57,6 @@ public class HomingLauncher : MonoBehaviour
     {
         cam = Camera.main;
         missileSettings.damage = RoundManager.Instance.GetDamage(3);
-        magazineSize = RoundManager.Instance.GetStartAmmo(3);
         input = InputManager.instance;
 
         UpdateAmmoUI();
@@ -84,7 +81,7 @@ public class HomingLauncher : MonoBehaviour
         if (wantsToFire &&
             !isFiring &&
             fireTimer >= fireRate &&
-            currentAmmo > 0 &&
+            RoundManager.Instance.GetRemainingAmmo(3) > 0 &&
             lockedTargets.Count > 0)
         {
             StartCoroutine(ShootSalvo());
@@ -153,14 +150,13 @@ public class HomingLauncher : MonoBehaviour
         int total = targets.Count * missilesPerTarget;
         WaitForSeconds wait = new WaitForSeconds(delayBetweenMissiles);
 
-        for (int i = 0; i < total && currentAmmo > 0; i++)
+        for (int i = 0; i < total && RoundManager.Instance.GetRemainingAmmo(3) > 0; i++)
         {
             Enemy target = targets[i % targets.Count];
             Transform firePoint = firePoints[i % firePoints.Length];
 
             if (IsAlive(target) && FireMissile(firePoint, target))
             {
-                currentAmmo--;
                 UpdateAmmoUI();
 
                 // هر موشک صدای مخصوص خودش را دارد
@@ -190,6 +186,12 @@ public class HomingLauncher : MonoBehaviour
         if (missile == null)
         {
             Debug.LogError("Pool prefab '" + missilePoolKey + "' needs HomingMissile component!", missileObject);
+            missileObject.SetActive(false);
+            return false;
+        }
+
+        if (!RoundManager.Instance.TryLaunchProjectile(FireButtonType.HomingMissile))
+        {
             missileObject.SetActive(false);
             return false;
         }
@@ -236,6 +238,6 @@ public class HomingLauncher : MonoBehaviour
     private void UpdateAmmoUI()
     {
         if (weaponAmmoText != null)
-            weaponAmmoText.text = currentAmmo.ToString();
+            weaponAmmoText.text = RoundManager.Instance.GetRemainingAmmo(3).ToString();
     }
 }

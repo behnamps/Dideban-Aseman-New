@@ -39,10 +39,12 @@ public class HomingMissile : MonoBehaviour
     private Enemy target;
     private float age;
     private Vector3 velocity;
+    private bool isTracked;
 
     // توسط HomingLauncher بعد از Get از پول صدا زده می‌شود
     public void Initialize(Settings settings, Enemy target, Vector3 direction)
     {
+        isTracked = true;
         s = settings;
         this.target = target;
         velocity = direction.normalized * s.launchSpeed;
@@ -154,6 +156,14 @@ public class HomingMissile : MonoBehaviour
 
     private void Deactivate()
     {
+        if (isTracked)
+        {
+            isTracked = false;
+
+            if (RoundManager.Instance != null)
+                RoundManager.Instance.CompletePlayerProjectile();
+        }
+
         gameObject.SetActive(false);
     }
 }

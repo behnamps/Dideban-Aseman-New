@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -38,9 +37,6 @@ public class RoundManager : MonoBehaviour
     [Tooltip("به ترتیب شماره‌ی سلاح: 0 اتوکنون، 1 هوی‌کنون، 2 راکت لانچر، 3 هومینگ میسل")]
     public int[] baseAmmo = new int[DataManager.WeaponCount] { 200, 10, 5, 4 };
 
-    [Header("بررسی باخت پس از آخرین شلیک")]
-    [Min(0f)] public float ammoFailureCheckDelay = 2f; // فرصت برخورد آخرین گلوله یا موشک
-
     [Header("دمیج پایه‌ی هر سلاح (قبل از ارتقا)")]
     [Tooltip("به ترتیب شماره‌ی سلاح (0 اتوکنون، 1 هوی‌کنون، 2 راکت لانچر، 3 هومینگ میسل)؛ مقدار فعلی Inspector هر سلاح را اینجا بنویس")]
     public float[] baseDamage = new float[DataManager.WeaponCount];
@@ -59,7 +55,7 @@ public class RoundManager : MonoBehaviour
     private bool[] weaponActive = new bool[DataManager.WeaponCount];
     private int[] startAmmo = new int[DataManager.WeaponCount];
     private int[] remainingAmmo = new int[DataManager.WeaponCount];
-    private Coroutine ammoFailureCheckRoutine;
+    private int activePlayerProjectiles;
     private int firstWeapon = 0;
     private float damageMultiplier = 1f;
     private int baseHp = 100;
@@ -94,6 +90,7 @@ public class RoundManager : MonoBehaviour
         roundEnded = false;
         roundGold = 0;
         roundKills = 0;
+        activePlayerProjectiles = 0;
 
         if (levelData == null)
         {
@@ -237,21 +234,21 @@ public class RoundManager : MonoBehaviour
         return total;
     }
 
-    // نسخه‌ی مخصوص نوع دکمه‌ی شلیک؛ ترتیب enum با شماره‌ی سلاح‌ها هماهنگ است.
-    public bool TryConsumeAmmo(FireButtonType weaponType)
+    // مهمات را فقط برای پرتابه‌ای مصرف می‌کند که واقعاً ساخته شده است.
+    // هم‌زمان پرتابه را ثبت می‌کند تا باخت تا پایان حرکت آن اعلام نشود.
+    public bool TryLaunchProjectile(FireButtonType weaponType)
     {
         switch (weaponType)
         {
-            case FireButtonType.AutoCannon: return TryConsumeAmmo(0);
-            case FireButtonType.HeavyCannon: return TryConsumeAmmo(1);
-            case FireButtonType.Rocket: return TryConsumeAmmo(2);
-            case FireButtonType.HomingMissile: return TryConsumeAmmo(3);
+            case FireButtonType.AutoCannon: return TryLaunchProjectile(0);
+            case FireButtonType.HeavyCannon: return TryLaunchProjectile(1);
+            case FireButtonType.Rocket: return TryLaunchProjectile(2);
+            case FireButtonType.HomingMissile: return TryLaunchProjectile(3);
             default: return false;
         }
     }
 
-    // قبل از اجرای هر شلیک موفق صدا زده شود؛ اگر مهمات تمام شده باشد اجازه‌ی شلیک نمی‌دهد.
-    public bool TryConsumeAmmo(int weaponId)
+    private bool TryLaunchProjectile(int weaponId)
     {
         if (!IsWeaponActive(weaponId)) return false;
         if (remainingAmmo[weaponId] <= 0) return false;
@@ -259,28 +256,24 @@ public class RoundManager : MonoBehaviour
         if (Victory.instance == null || !Victory.instance.gameActive) return false;
 
         remainingAmmo[weaponId]--;
-
-        // فقط وقتی مهمات همه‌ی سلاح‌های فعال تمام شد، احتمال باخت بررسی می‌شود.
-        if (GetTotalRemainingAmmo() == 0 && ammoFailureCheckRoutine == null)
-            ammoFailureCheckRoutine = StartCoroutine(CheckAmmoFailureAfterDelay());
+        activePlayerProjectiles++;
 
         return true;
     }
 
-    private IEnumerator CheckAmmoFailureAfterDelay()
+    // وقتی پرتابه به هدف خورد، به برد رسید یا منقضی شد صدا زده می‌شود.
+    public void CompletePlayerProjectile()
     {
-        // به آخرین گلوله/موشک فرصت می‌دهیم به هدف برسد.
-        if (ammoFailureCheckDelay > 0f)
-            yield return new WaitForSeconds(ammoFailureCheckDelay);
+        if (activePlayerProjectiles > 0)
+            activePlayerProjectiles--;
 
-        ammoFailureCheckRoutine = null;
         CheckAmmoFailure();
     }
 
-    // پس از برخورد گلوله هم صدا زده می‌شود تا نتیجه‌ی آخرین شلیک بررسی شود.
+    // باخت فقط وقتی ممکن است که همه‌ی مهمات تمام شده و هیچ پرتابه‌ای در حال حرکت نباشد.
     public void CheckAmmoFailure()
     {
-        if (roundEnded || GetTotalRemainingAmmo() > 0) return;
+        if (roundEnded || GetTotalRemainingAmmo() > 0 || activePlayerProjectiles > 0) return;
         if (MissionManager.instance == null) return;
         if (MissionManager.instance.gameEnded || MissionManager.instance.AllEnemys <= 0) return;
         if (Victory.instance == null || !Victory.instance.gameActive) return;

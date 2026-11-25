@@ -6,7 +6,6 @@ public class RocketLuncher : MonoBehaviour
     [Header("Rocket Luncher")]
     private float damage;
     public float fireRate;
-    private int magazineSize;
     public float range;
     public float rocketSpeed = 50f;
 
@@ -34,16 +33,12 @@ public class RocketLuncher : MonoBehaviour
     public RecoilProfile recoilProfile;
 
     private float fireTimer;
-    private int currentAmmo;
     private bool nextShotFromLeft = true;
 
     private InputManager input;
     private void Start()
     {
         damage = RoundManager.Instance.GetDamage(2);
-        magazineSize = RoundManager.Instance.GetStartAmmo(2);
-
-        currentAmmo = magazineSize;
         input = InputManager.instance;
         UpdateAmmoUI();
     }
@@ -54,7 +49,7 @@ public class RocketLuncher : MonoBehaviour
 
         bool wantsToFire = InputManager.instance != null && InputManager.instance.key_P || input.IsFireButtonPressed(FireButtonType.Rocket);
 
-        if (wantsToFire && fireTimer >= fireRate && currentAmmo > 0)
+        if (wantsToFire && fireTimer >= fireRate && RoundManager.Instance.GetRemainingAmmo(2) > 0)
         {
             // فقط بعد از شلیک واقعی، کراس‌هیر باز می‌شه
             if (CrossHairUI.Instance != null)
@@ -76,7 +71,6 @@ public class RocketLuncher : MonoBehaviour
         if (!FireRocket())
             return;
 
-        currentAmmo--;
         UpdateAmmoUI();
 
         // شلیک بعدی از سمت مخالف
@@ -122,6 +116,12 @@ public class RocketLuncher : MonoBehaviour
             return false;
         }
 
+        if (!RoundManager.Instance.TryLaunchProjectile(FireButtonType.Rocket))
+        {
+            rocketObject.SetActive(false);
+            return false;
+        }
+
         rocket.Initialize(damage, rocketSpeed, range, direction, aimHitSurface, targetPoint);
         return true;
     }
@@ -146,6 +146,6 @@ public class RocketLuncher : MonoBehaviour
     private void UpdateAmmoUI()
     {
         if (weaponAmmoText != null)
-            weaponAmmoText.text = currentAmmo.ToString();
+            weaponAmmoText.text = RoundManager.Instance.GetRemainingAmmo(2).ToString();
     }
 }
