@@ -38,6 +38,7 @@ public class Rocket : MonoBehaviour
     private bool explodeAtTarget;
     private Vector3 targetPoint;
     private float targetDistance;
+    private bool isTracked;
 
     private void Awake()
     {
@@ -53,6 +54,7 @@ public class Rocket : MonoBehaviour
     public void Initialize(float damage, float speed, float range, Vector3 direction,
         bool aimHitSurface, Vector3 targetPoint)
     {
+        isTracked = true;
         this.damage = damage;
         this.range = range;
         velocity = direction.normalized * speed;
@@ -165,6 +167,14 @@ public class Rocket : MonoBehaviour
 
     private void Deactivate()
     {
+        if (isTracked)
+        {
+            isTracked = false;
+
+            if (RoundManager.Instance != null)
+                RoundManager.Instance.CompletePlayerProjectile();
+        }
+
         gameObject.SetActive(false);
     }
 }
