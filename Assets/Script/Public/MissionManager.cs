@@ -36,6 +36,7 @@ public class MissionManager : MonoBehaviour
     public GameObject victoryPanel;
     public GameObject losePanel;
     public GameObject pausePanel;
+    public GameObject confirmExitPanel; // پنجره تأیید خروج از مرحله
 
     [Header("UI Elements")]
     public GameObject controllFreack;
@@ -65,6 +66,13 @@ public class MissionManager : MonoBehaviour
     // ---------------------------------------------------------
     public void TogglePause()
     {
+        // اگر پنجره تأیید خروج باز است، Esc فقط آن را می‌بندد و بازی همچنان متوقف می‌ماند.
+        if (confirmExitPanel != null && confirmExitPanel.activeSelf)
+        {
+            CancelExitConfirmation();
+            return;
+        }
+
         // بعد از پایان مرحله، حتی در فاصله‌ی کوتاه قبل از نمایش پنل هم توقف فعال نشود.
         if (gameEnded)
             return;
@@ -117,6 +125,9 @@ public class MissionManager : MonoBehaviour
         gameEnded = true;
         activePause = false;
 
+        if (RoundManager.Instance != null)
+            RoundManager.Instance.EndRound(false);
+
         if (Victory.instance != null)
             Victory.instance.gameActive = false;
 
@@ -137,6 +148,9 @@ public class MissionManager : MonoBehaviour
         yield return new WaitForSecondsRealtime(1f);
         Time.timeScale = 0f;
 
+        if (Victory.instance != null)
+            Victory.instance.ShowRoundResult(false);
+
         if (losePanel != null)
             losePanel.SetActive(true);
     }
@@ -149,6 +163,12 @@ public class MissionManager : MonoBehaviour
         yield return new WaitForSeconds(1);
         if(!Player.instance.playerIsLoose)
         {
+            if (RoundManager.Instance != null)
+                RoundManager.Instance.EndRound(true);
+
+            if (Victory.instance != null)
+                Victory.instance.ShowRoundResult(true);
+
             //GoldManager.instance.SetMissionReward(mission.missionReward);
 
             // جمع کل جایزه مرحله
@@ -206,8 +226,7 @@ public class MissionManager : MonoBehaviour
     // ---------------------------------------------------------
     public void BackToMainMenu()
     {
-        Time.timeScale = 1;
-        LoadingScene.instance.FastLoad("Hub");
+        RequestExitToMenu();
     }
 
     public void RestatMission()
@@ -238,11 +257,66 @@ public class MissionManager : MonoBehaviour
 
     public void Pause_Resume()
     {
+        if (confirmExitPanel != null && confirmExitPanel.activeSelf)
+            return;
+
         SetPause(false);
     }
 
     public void Pause_Exit()
     {
+        RequestExitToMenu();
+    }
+
+    // باز کردن پنجره تأیید خروج؛ بازی در حالت Pause باقی می‌ماند.
+    public void RequestExitToMenu()
+    {
+        if (gameEnded)
+            return;
+
+        if (confirmExitPanel == null)
+        {
+            Debug.LogError("MissionManager: پنل confirmExitPanel در Inspector متصل نشده است.", this);
+            return;
+        }
+
+        if (!activePause)
+            SetPause(true);
+
+        confirmExitPanel.SetActive(true);
+    }
+
+    // لغو خروج؛ فقط پنجره تأیید بسته می‌شود و بازی همچنان Pause می‌ماند.
+    public void CancelExitConfirmation()
+    {
+        if (confirmExitPanel != null)
+            confirmExitPanel.SetActive(false);
+    }
+
+    // خروج تأییدشده: جریمه امتیاز ثبت می‌شود، اما سکه و کشتار این دور ذخیره نمی‌شود.
+    public void ConfirmExitToMenu()
+    {
+        if (gameEnded)
+            return;
+
+        if (RoundManager.Instance != null)
+            RoundManager.Instance.AbandonRound();
+
+        gameEnded = true;
+        activePause = false;
+
+        if (Victory.instance != null)
+            Victory.instance.gameActive = false;
+
+        if (controllFreack != null)
+            controllFreack.SetActive(false);
+
+        if (confirmExitPanel != null)
+            confirmExitPanel.SetActive(false);
+
+        if (pausePanel != null)
+            pausePanel.SetActive(false);
+
         Time.timeScale = 1;
         LoadingScene.instance.FastLoad("Hub");
     }
