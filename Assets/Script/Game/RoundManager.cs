@@ -332,9 +332,8 @@ public class RoundManager : MonoBehaviour
     // پایان دور
     // ------------------------------------------------------------
 
-    // در برد یا باخت یک بار صدا بزن
-    // برد: امتیاز و سکه‌ی تصادفی در بازه‌ی LevelData
-    // باخت: فقط امتیاز کم می‌شود؛ سکه‌ی دشمن‌های زده‌شده می‌ماند
+    // در برد: امتیاز، پاداش مرحله، سکه‌ی دشمن‌ها و تعداد کشتار ثبت می‌شود.
+    // در باخت واقعی: جریمه‌ی امتیاز، سکه‌ی دشمن‌ها و تعداد کشتار ثبت می‌شود؛ پاداش مرحله ندارد.
     public void EndRound(bool won)
     {
         if (roundEnded) return;
@@ -370,23 +369,13 @@ public class RoundManager : MonoBehaviour
         CommitPending(stageGold);
     }
 
-    // خروج عمدی از مرحله: فقط جریمه امتیاز اعمال می‌شود.
-    // سکه و تعداد کشتار این دور به آمار دائمی اضافه نمی‌شوند.
-    public void AbandonRound()
+    // خروج از مرحله بدون نتیجه: هیچ سکه، کشتار یا امتیازی ثبت نمی‌شود.
+    // هزینه‌ی ورود قبلاً در منوی شروع پرداخت شده و به این متد ارتباطی ندارد.
+    public void DiscardRound()
     {
         if (roundEnded) return;
+
         roundEnded = true;
-
-        if (levelData == null) return;
-
-        LastWon = false;
-        LastScoreChange = ApplyLossScore();
-        LastEnemyGold = 0;
-        LastStageGold = 0;
-        LastGold = 0;
-        LastKills = 0;
-        LastScoreAfter = DataManager.Score;
-
         roundGold = 0;
         roundKills = 0;
     }
