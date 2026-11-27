@@ -145,6 +145,10 @@ public class Enemy : MonoBehaviour
 
         DroneAudio.instance.Explosion1Sound();
 
+        // ثبت تعداد کشتار و سکه‌ی این دشمن پیش از بررسی دشمن آخر
+        if (RoundManager.Instance != null)
+            RoundManager.Instance.AddKill(goldReward);
+
         // چک کردن اینکه تمام دشمنان از بین رفتند (MissionManager وقتی صفر شد برد می‌ده)
         MissionManager.instance.OneEnemyDown();
 
