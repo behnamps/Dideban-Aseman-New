@@ -92,6 +92,8 @@ public class Player : MonoBehaviour
         // پرچم را بالا ببر تا برد بعد از این، ثبت نشود
         MissionManager.instance.gameEnded = true;
 
+        if (RoundManager.Instance != null)
+            RoundManager.Instance.EndRound(false);
 
         playerIsLoose = true;
         audioSource1.loop = false;
@@ -136,6 +138,10 @@ public class Player : MonoBehaviour
         audioSource1.mute = true;
         audioSource2.mute = true;
         Time.timeScale = 0;
+
+        if (Victory.instance != null)
+            Victory.instance.ShowRoundResult(false);
+
         MissionManager.instance.losePanel.SetActive(true);
     }
 

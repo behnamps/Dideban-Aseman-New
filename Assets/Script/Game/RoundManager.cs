@@ -69,7 +69,10 @@ public class RoundManager : MonoBehaviour
     public bool LastWon { get; private set; }
     public int LastScoreChange { get; private set; }   // مثبت در برد، منفی در باخت
     public int LastGold { get; private set; }          // کل سکه‌ی این دور (برد + دشمن‌ها)
+    public int LastEnemyGold { get; private set; }     // سکه‌ی دشمن‌های کشته‌شده
+    public int LastStageGold { get; private set; }     // پاداش ثابت مرحله در برد
     public int LastKills { get; private set; }
+    public int LastScoreAfter { get; private set; }    // امتیاز کل بعد از پایان دور
 
     // ------------------------------------------------------------
     // شروع دور
@@ -329,9 +332,8 @@ public class RoundManager : MonoBehaviour
     // پایان دور
     // ------------------------------------------------------------
 
-    // در برد یا باخت یک بار صدا بزن
-    // برد: امتیاز و سکه‌ی تصادفی در بازه‌ی LevelData
-    // باخت: فقط امتیاز کم می‌شود؛ سکه‌ی دشمن‌های زده‌شده می‌ماند
+    // در برد: امتیاز، پاداش مرحله، سکه‌ی دشمن‌ها و تعداد کشتار ثبت می‌شود.
+    // در باخت واقعی: جریمه‌ی امتیاز، سکه‌ی دشمن‌ها و تعداد کشتار ثبت می‌شود؛ پاداش مرحله ندارد.
     public void EndRound(bool won)
     {
         if (roundEnded) return;
@@ -340,35 +342,54 @@ public class RoundManager : MonoBehaviour
         if (levelData == null) return;
 
         int scoreChange;
-        int winGold = 0;
+        int stageGold = 0;
 
         if (won)
         {
             scoreChange = levelData.winScore;
-            winGold = levelData.winGold;
-
+            stageGold = levelData.winGold;
             DataManager.AddScore(scoreChange);
         }
         else
         {
-            int loss = levelData.loseScore;
-
-            // امتیاز زیر صفر نمی‌رود، پس تغییر واقعی را اندازه می‌گیریم
-            int before = DataManager.Score;
-            DataManager.RemoveScore(loss);
-            scoreChange = DataManager.Score - before;
+            scoreChange = ApplyLossScore();
         }
 
-        // ذخیره‌ی نتیجه برای صفحه‌ی نتیجه
+        // نتیجه را قبل از صفر کردن مقدارهای موقت ثبت می‌کنیم.
         LastWon = won;
         LastScoreChange = scoreChange;
-        LastGold = winGold + roundGold;
+        LastEnemyGold = roundGold;
+        LastStageGold = stageGold;
+        LastGold = LastEnemyGold + LastStageGold;
         LastKills = roundKills;
+        LastScoreAfter = DataManager.Score;
 
-        CommitPending(winGold);
+        // در برد: پاداش مرحله + سکه دشمن‌ها
+        // در باخت عادی: فقط سکه دشمن‌ها
+        CommitPending(stageGold);
     }
 
-    // سکه و کشته‌های جمع‌شده را یک‌جا ذخیره می‌کند
+    // خروج از مرحله بدون نتیجه: هیچ سکه، کشتار یا امتیازی ثبت نمی‌شود.
+    // هزینه‌ی ورود قبلاً در منوی شروع پرداخت شده و به این متد ارتباطی ندارد.
+    public void DiscardRound()
+    {
+        if (roundEnded) return;
+
+        roundEnded = true;
+        roundGold = 0;
+        roundKills = 0;
+    }
+
+    private int ApplyLossScore()
+    {
+        int before = DataManager.Score;
+        DataManager.RemoveScore(levelData.loseScore);
+
+        // امتیاز زیر صفر نمی‌رود؛ تغییر واقعی را برمی‌گردانیم.
+        return DataManager.Score - before;
+    }
+
+    // سکه و کشته‌های جمع‌شده را یک‌جا ذخیره می‌کند.
     private void CommitPending(int extraGold)
     {
         DataManager.AddGold(extraGold + roundGold);
@@ -376,14 +397,6 @@ public class RoundManager : MonoBehaviour
 
         roundGold = 0;
         roundKills = 0;
-    }
-
-    // وقتی بازیکن دکمه‌ی هوم را می‌زند یا بازی به پس‌زمینه می‌رود
-    // سکه و کشته‌های جمع‌شده ذخیره می‌شوند که از دست نروند
-    private void OnApplicationPause(bool paused)
-    {
-        if (paused && !roundEnded)
-            CommitPending(0);
     }
 
     // عدد تصادفی بین کمترین و بیشترین (هر دو شامل)؛ اگر برعکس نوشته شده بود درستش می‌کند

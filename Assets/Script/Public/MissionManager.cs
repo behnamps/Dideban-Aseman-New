@@ -117,6 +117,9 @@ public class MissionManager : MonoBehaviour
         gameEnded = true;
         activePause = false;
 
+        if (RoundManager.Instance != null)
+            RoundManager.Instance.EndRound(false);
+
         if (Victory.instance != null)
             Victory.instance.gameActive = false;
 
@@ -137,6 +140,9 @@ public class MissionManager : MonoBehaviour
         yield return new WaitForSecondsRealtime(1f);
         Time.timeScale = 0f;
 
+        if (Victory.instance != null)
+            Victory.instance.ShowRoundResult(false);
+
         if (losePanel != null)
             losePanel.SetActive(true);
     }
@@ -149,6 +155,12 @@ public class MissionManager : MonoBehaviour
         yield return new WaitForSeconds(1);
         if(!Player.instance.playerIsLoose)
         {
+            if (RoundManager.Instance != null)
+                RoundManager.Instance.EndRound(true);
+
+            if (Victory.instance != null)
+                Victory.instance.ShowRoundResult(true);
+
             //GoldManager.instance.SetMissionReward(mission.missionReward);
 
             // جمع کل جایزه مرحله
@@ -206,6 +218,10 @@ public class MissionManager : MonoBehaviour
     // ---------------------------------------------------------
     public void BackToMainMenu()
     {
+        // اگر این تابع هنگام بازی فعال صدا زده شد، دور ناتمام را بدون ثبت نتیجه کنار بگذار.
+        if (!gameEnded)
+            DiscardUnfinishedRound();
+
         Time.timeScale = 1;
         LoadingScene.instance.FastLoad("Hub");
     }
@@ -241,9 +257,34 @@ public class MissionManager : MonoBehaviour
         SetPause(false);
     }
 
+    // خروج مستقیم از پنل Pause؛ دور ناتمام بدون ثبت هیچ نتیجه‌ای کنار گذاشته می‌شود.
     public void Pause_Exit()
     {
+        if (gameEnded)
+            return;
+
+        DiscardUnfinishedRound();
+
         Time.timeScale = 1;
         LoadingScene.instance.FastLoad("Hub");
+    }
+
+    // اطلاعات موقت دور را دور می‌ریزد؛ هیچ سکه، کشتار یا امتیازی تغییر نمی‌کند.
+    private void DiscardUnfinishedRound()
+    {
+        if (RoundManager.Instance != null)
+            RoundManager.Instance.DiscardRound();
+
+        gameEnded = true;
+        activePause = false;
+
+        if (Victory.instance != null)
+            Victory.instance.gameActive = false;
+
+        if (controllFreack != null)
+            controllFreack.SetActive(false);
+
+        if (pausePanel != null)
+            pausePanel.SetActive(false);
     }
 }
