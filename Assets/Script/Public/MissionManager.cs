@@ -36,7 +36,6 @@ public class MissionManager : MonoBehaviour
     public GameObject victoryPanel;
     public GameObject losePanel;
     public GameObject pausePanel;
-    public GameObject confirmExitPanel; // پنجره تأیید خروج از مرحله
 
     [Header("UI Elements")]
     public GameObject controllFreack;
@@ -66,13 +65,6 @@ public class MissionManager : MonoBehaviour
     // ---------------------------------------------------------
     public void TogglePause()
     {
-        // اگر پنجره تأیید خروج باز است، Esc فقط آن را می‌بندد و بازی همچنان متوقف می‌ماند.
-        if (confirmExitPanel != null && confirmExitPanel.activeSelf)
-        {
-            CancelExitConfirmation();
-            return;
-        }
-
         // بعد از پایان مرحله، حتی در فاصله‌ی کوتاه قبل از نمایش پنل هم توقف فعال نشود.
         if (gameEnded)
             return;
@@ -226,14 +218,10 @@ public class MissionManager : MonoBehaviour
     // ---------------------------------------------------------
     public void BackToMainMenu()
     {
-        // هنگام بازی فعال، خروج باید از پنجره‌ی تأیید عبور کند.
+        // اگر این تابع هنگام بازی فعال صدا زده شد، دور ناتمام را بدون ثبت نتیجه کنار بگذار.
         if (!gameEnded)
-        {
-            RequestExitToMenu();
-            return;
-        }
+            DiscardUnfinishedRound();
 
-        // بعد از برد یا باخت، نتیجه قبلاً ثبت شده است؛ فقط به منو برگرد.
         Time.timeScale = 1;
         LoadingScene.instance.FastLoad("Hub");
     }
@@ -266,48 +254,24 @@ public class MissionManager : MonoBehaviour
 
     public void Pause_Resume()
     {
-        if (confirmExitPanel != null && confirmExitPanel.activeSelf)
-            return;
-
         SetPause(false);
     }
 
+    // خروج مستقیم از پنل Pause؛ دور ناتمام بدون ثبت هیچ نتیجه‌ای کنار گذاشته می‌شود.
     public void Pause_Exit()
     {
-        RequestExitToMenu();
-    }
-
-    // باز کردن پنجره تأیید خروج؛ بازی در حالت Pause باقی می‌ماند.
-    public void RequestExitToMenu()
-    {
         if (gameEnded)
             return;
 
-        if (confirmExitPanel == null)
-        {
-            Debug.LogError("MissionManager: پنل confirmExitPanel در Inspector متصل نشده است.", this);
-            return;
-        }
+        DiscardUnfinishedRound();
 
-        if (!activePause)
-            SetPause(true);
-
-        confirmExitPanel.SetActive(true);
+        Time.timeScale = 1;
+        LoadingScene.instance.FastLoad("Hub");
     }
 
-    // لغو خروج؛ فقط پنجره تأیید بسته می‌شود و بازی همچنان Pause می‌ماند.
-    public void CancelExitConfirmation()
+    // اطلاعات موقت دور را دور می‌ریزد؛ هیچ سکه، کشتار یا امتیازی تغییر نمی‌کند.
+    private void DiscardUnfinishedRound()
     {
-        if (confirmExitPanel != null)
-            confirmExitPanel.SetActive(false);
-    }
-
-    // خروج تأییدشده: دور کنار گذاشته می‌شود و هیچ نتیجه‌ای از آن ذخیره نمی‌شود.
-    public void ConfirmExitToMenu()
-    {
-        if (gameEnded)
-            return;
-
         if (RoundManager.Instance != null)
             RoundManager.Instance.DiscardRound();
 
@@ -320,13 +284,7 @@ public class MissionManager : MonoBehaviour
         if (controllFreack != null)
             controllFreack.SetActive(false);
 
-        if (confirmExitPanel != null)
-            confirmExitPanel.SetActive(false);
-
         if (pausePanel != null)
             pausePanel.SetActive(false);
-
-        Time.timeScale = 1;
-        LoadingScene.instance.FastLoad("Hub");
     }
 }
