@@ -226,7 +226,16 @@ public class MissionManager : MonoBehaviour
     // ---------------------------------------------------------
     public void BackToMainMenu()
     {
-        RequestExitToMenu();
+        // هنگام بازی فعال، خروج باید از پنجره‌ی تأیید عبور کند.
+        if (!gameEnded)
+        {
+            RequestExitToMenu();
+            return;
+        }
+
+        // بعد از برد یا باخت، نتیجه قبلاً ثبت شده است؛ فقط به منو برگرد.
+        Time.timeScale = 1;
+        LoadingScene.instance.FastLoad("Hub");
     }
 
     public void RestatMission()
@@ -293,14 +302,14 @@ public class MissionManager : MonoBehaviour
             confirmExitPanel.SetActive(false);
     }
 
-    // خروج تأییدشده: جریمه امتیاز ثبت می‌شود، اما سکه و کشتار این دور ذخیره نمی‌شود.
+    // خروج تأییدشده: دور کنار گذاشته می‌شود و هیچ نتیجه‌ای از آن ذخیره نمی‌شود.
     public void ConfirmExitToMenu()
     {
         if (gameEnded)
             return;
 
         if (RoundManager.Instance != null)
-            RoundManager.Instance.AbandonRound();
+            RoundManager.Instance.DiscardRound();
 
         gameEnded = true;
         activePause = false;
