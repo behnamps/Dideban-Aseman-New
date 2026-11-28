@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 public class Victory : MonoBehaviour
 {
@@ -63,10 +62,14 @@ public class Victory : MonoBehaviour
         instance = this;
     }
 
-    [Header("صدای پیروزی")]
+    [Header("صدای نتیجه")]
     public AudioClip victoryClip;
     public AudioClip loseClip;
-    public AudioSource audiosource;
+    public AudioSource audiosource; // تنها AudioSource فعال برای پخش صدای نتیجه
+
+    [Tooltip("تمام AudioSourceهای مربوط به صدای محیط، سلاح‌ها و بازی را اینجا قرار بده؛ AudioSource همین اسکریپت به‌طور خودکار مستثنا می‌شود.")]
+    public AudioSource[] audioSourcesToStop;
+
     public bool gameActive = true;
 
     public void ShowRoundResult(bool won)
@@ -79,30 +82,51 @@ public class Victory : MonoBehaviour
             group.Show(RoundManager.Instance);
     }
 
+    // هنگام برد یا باخت، صداهای دیگر متوقف و غیرفعال می‌شوند؛ صدای نتیجه فعال می‌ماند.
+    public void PlayResultAudio(bool won)
+    {
+        gameActive = false;
+        StopOtherAudioSources();
+
+        if (audiosource == null)
+            return;
+
+        audiosource.enabled = true;
+        audiosource.mute = false;
+        audiosource.loop = false;
+        audiosource.Stop();
+
+        AudioClip resultClip = won ? victoryClip : loseClip;
+        if (resultClip != null)
+            audiosource.PlayOneShot(resultClip);
+    }
+
+    private void StopOtherAudioSources()
+    {
+        if (audioSourcesToStop == null)
+            return;
+
+        for (int i = 0; i < audioSourcesToStop.Length; i++)
+        {
+            AudioSource source = audioSourcesToStop[i];
+
+            if (source == null || source == audiosource)
+                continue;
+
+            source.Stop();
+            source.enabled = false;
+        }
+    }
+
+    // برای سازگاری با فراخوانی‌های قدیمی
     public void ShowVictory()
     {
-        if (audiosource != null)
-        {
-            audiosource.loop = false;
-            audiosource.Stop();
-
-            if (victoryClip != null)
-                audiosource.PlayOneShot(victoryClip);
-        }
-
-        gameActive = false;
+        PlayResultAudio(true);
     }
 
     public void PlayLoseMusic()
     {
-        if (audiosource != null)
-        {
-            audiosource.loop = false;
-            audiosource.Stop();
-
-            if (loseClip != null)
-                audiosource.PlayOneShot(loseClip);
-        }
+        PlayResultAudio(false);
     }
 
     public void GameStatus(bool status)

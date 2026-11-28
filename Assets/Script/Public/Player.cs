@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 public class Player : MonoBehaviour
@@ -85,24 +84,13 @@ public class Player : MonoBehaviour
 
     public void PlayerDie()
     {
-        // اگر قبلاً برد ثبت شده، مرگ را نادیده بگیر
-        if (MissionManager.instance.gameEnded)
+        if (MissionManager.instance == null || MissionManager.instance.gameEnded)
             return;
 
-        // پرچم را بالا ببر تا برد بعد از این، ثبت نشود
-        MissionManager.instance.gameEnded = true;
-
-        if (RoundManager.Instance != null)
-            RoundManager.Instance.EndRound(false);
-
         playerIsLoose = true;
-        audioSource1.loop = false;
-        audioSource1.PlayOneShot(hitMissileSound);
 
-        Refs.I.ControlFreak.SetActive(false);
-        Victory.instance.gameActive = false;
-
-        StartCoroutine(DlyLose());
+        // پایان باخت از مسیر مرکزی MissionManager انجام می‌شود.
+        MissionManager.instance.FinishMission(false);
     }
 
     //public void PlusHealth(float amount)
@@ -130,19 +118,6 @@ public class Player : MonoBehaviour
     public float Map(float value, float inMin, float inMax, float outMin, float outMax)
     {
         return (value - inMin) * (outMax - outMin) / (inMax - inMin) + outMin;
-    }
-
-    IEnumerator DlyLose()
-    {
-        yield return new WaitForSeconds(1);
-        audioSource1.mute = true;
-        audioSource2.mute = true;
-        Time.timeScale = 0;
-
-        if (Victory.instance != null)
-            Victory.instance.ShowRoundResult(false);
-
-        MissionManager.instance.losePanel.SetActive(true);
     }
 
     public void EffectHitBullet(Vector3 point)
