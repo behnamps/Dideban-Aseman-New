@@ -125,14 +125,8 @@ public class MissionManager : MonoBehaviour
             Victory.instance.PlayResultAudio(won);
         }
 
-        if (won)
-        {
-            SaveMissionProgress();
-        }
-        else if (noAmmo && noAmmoPanel != null)
-        {
+        if (!won && noAmmo && noAmmoPanel != null)
             noAmmoPanel.SetActive(true);
-        }
 
         StartCoroutine(ShowResultPanel(won, noAmmo));
     }
@@ -162,20 +156,6 @@ public class MissionManager : MonoBehaviour
         }
     }
 
-    // ذخیره پیشرفت مرحله فقط در صورت پیروزی
-    private void SaveMissionProgress()
-    {
-        int nextMissionNumber = GetCurrentActiveMission() + 1;
-        string key = ProgressKey();
-
-        int currentActiveMission = SecurePrefs.GetInt(key, 1);
-        if (nextMissionNumber > currentActiveMission)
-        {
-            SecurePrefs.SetInt(key, nextMissionNumber);
-            SecurePrefs.Save();
-        }
-    }
-
     // ---------------------------------------------------------
     // رابط کاربری تعداد دشمن‌های باقی‌مانده
     // ---------------------------------------------------------
@@ -184,20 +164,6 @@ public class MissionManager : MonoBehaviour
         if (allEnemysText != null)
             allEnemysText.text = allEnemyValue.ToString();
     }
-
-    private string ProgressKey()
-    {
-        return "currentActiveMission_" + Season_KEY;
-    }
-
-    // شناسه فعلی مأموریت در فصل
-    private int GetCurrentActiveMission()
-    {
-        return SecurePrefs.GetInt(ProgressKey(), 1);
-    }
-
-    // برای سازگاری با محل قبلی ذخیره پیشرفت فصل
-    public string Season_KEY;
 
     // ---------------------------------------------------------
     // دکمه‌های منو
