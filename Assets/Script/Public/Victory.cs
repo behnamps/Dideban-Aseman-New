@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,12 +10,12 @@ public class Victory : MonoBehaviour
     public class RoundResultTextGroup
     {
         [Header("مقادیر نتیجه")]
-        public Text killsText;
-        public Text enemyGoldText;
-        public Text stageGoldText;
-        public Text totalGoldText;
-        public Text scoreChangeText;
-        public Text currentScoreText;
+        public TMP_Text killsText;
+        public TMP_Text enemyGoldText;
+        public TMP_Text stageGoldText;
+        public TMP_Text totalGoldText;
+        public TMP_Text scoreChangeText;
+        public TMP_Text currentScoreText;
 
         public void Show(RoundManager round)
         {
@@ -28,7 +29,7 @@ public class Victory : MonoBehaviour
             Set(currentScoreText, round.LastScoreAfter.ToString());
         }
 
-        private static void Set(Text target, string value)
+        private static void Set(TMP_Text target, string value)
         {
             if (target != null)
                 target.text = value;
@@ -63,7 +64,8 @@ public class Victory : MonoBehaviour
     }
 
     [Header("صدای پیروزی")]
-    public AudioClip victorClip;
+    public AudioClip victoryClip;
+    public AudioClip loseClip;
     public AudioSource audiosource;
     public bool gameActive = true;
 
@@ -84,11 +86,23 @@ public class Victory : MonoBehaviour
             audiosource.loop = false;
             audiosource.Stop();
 
-            if (victorClip != null)
-                audiosource.PlayOneShot(victorClip);
+            if (victoryClip != null)
+                audiosource.PlayOneShot(victoryClip);
         }
 
         gameActive = false;
+    }
+
+    public void PlayLoseMusic()
+    {
+        if (audiosource != null)
+        {
+            audiosource.loop = false;
+            audiosource.Stop();
+
+            if (loseClip != null)
+                audiosource.PlayOneShot(loseClip);
+        }
     }
 
     public void GameStatus(bool status)

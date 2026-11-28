@@ -27,9 +27,7 @@ public class MissionManager : MonoBehaviour
     #endregion
 
     [Header("Mission Info")]
-    public int missionNumber;        // شماره‌ی این مرحله (از 1 شروع می‌شود)
     public string sceneName;        // اسمه سین مربوطه
-    public string Season_KEY;        // کلید یکتای سیزن، مثلا "Season1"
 
     [Space(10)]
     [Header("UI Panels")]
@@ -40,7 +38,7 @@ public class MissionManager : MonoBehaviour
     [Header("UI Elements")]
     public GameObject controllFreack;
     public Text allEnemysText;
-    [SerializeField] private Text loseReasonText; // متن دلیل باخت داخل پنل باخت
+    [SerializeField] private GameObject noAmmoPanel;
 
 
     [Header("All Enemys")]
@@ -49,7 +47,6 @@ public class MissionManager : MonoBehaviour
 
 
     bool activePause;
-    bool missionCompleted;
 
     // آیا بازی تمام شده؟ (چه برد، چه باخت)
     public bool gameEnded;
@@ -123,22 +120,25 @@ public class MissionManager : MonoBehaviour
         if (Victory.instance != null)
             Victory.instance.gameActive = false;
 
+
         if (controllFreack != null)
             controllFreack.SetActive(false);
 
         if (pausePanel != null)
             pausePanel.SetActive(false);
 
-        if (loseReasonText != null)
-            loseReasonText.text = "شما موفق نشدید!\nمهمات شما تمام شد و هنوز دشمن باقی مانده است.";
+        if (noAmmoPanel != null)
+            noAmmoPanel.SetActive(true);
 
         StartCoroutine(ShowLosePanel());
     }
 
     private IEnumerator ShowLosePanel()
     {
-        yield return new WaitForSecondsRealtime(1f);
+        yield return new WaitForSecondsRealtime(2f);
         Time.timeScale = 0f;
+
+        noAmmoPanel.SetActive(false);
 
         if (Victory.instance != null)
             Victory.instance.ShowRoundResult(false);
@@ -153,7 +153,7 @@ public class MissionManager : MonoBehaviour
     IEnumerator Finish_Mission()
     {
         yield return new WaitForSeconds(1);
-        if(!Player.instance.playerIsLoose)
+        if (!Player.instance.playerIsLoose)
         {
             if (RoundManager.Instance != null)
                 RoundManager.Instance.EndRound(true);
@@ -171,17 +171,8 @@ public class MissionManager : MonoBehaviour
 
             // دشمنان نابود شده برای بخش دستاوردها
 
-            // مرحله‌ی بعدی بر اساس شماره‌ی همین مرحله
-            int nextMissionNumber = missionNumber + 1;
 
-            // فقط اگه از پیشرفت قبلی بزرگ‌تره ذخیره کن، تا پیشرفت بازیکن عقب نره
-            if (nextMissionNumber > GetCurrentActiveMission())
-            {
-                SecurePrefs.SetInt(ProgressKey(), nextMissionNumber);
-                SecurePrefs.Save();
-            }
 
-            Debug.Log($"current Active Mission : {GetCurrentActiveMission()}");
 
             controllFreack.SetActive(false);
             victoryPanel.SetActive(true);
@@ -197,19 +188,6 @@ public class MissionManager : MonoBehaviour
     public void SetEnemyUI(int allEnemyValue)
     {
         allEnemysText.text = allEnemyValue.ToString();
-    }
-
-
-    // کلید پیشرفت هر سیزن جدا است، مثلا "currentActiveMission_Season1"
-    private string ProgressKey()
-    {
-        return "currentActiveMission_" + Season_KEY;
-    }
-
-    // آخرین مرحله‌ای که کاربر در این سیزن بازش کرده (پیش‌فرض 1)
-    private int GetCurrentActiveMission()
-    {
-        return SecurePrefs.GetInt(ProgressKey(), 1);
     }
 
 
