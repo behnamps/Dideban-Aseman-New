@@ -27,7 +27,7 @@ public class MissionManager : MonoBehaviour
     #endregion
 
     [Header("Mission Info")]
-    public string sceneName;        // اسمه سین مربوطه
+    public string sceneName;
 
     [Space(10)]
     [Header("UI Panels")]
@@ -40,57 +40,52 @@ public class MissionManager : MonoBehaviour
     public Text allEnemysText;
     [SerializeField] private GameObject noAmmoPanel;
 
-
     [Header("All Enemys")]
     public int AllEnemys;
     public GameObject enemyHolder;
 
-
-    bool activePause;
+    private bool activePause;
 
     // آیا بازی تمام شده؟ (چه برد، چه باخت)
     public bool gameEnded;
 
-    void Update()
+    private void Update()
     {
         if (InputManager.instance.key_Esc)
             TogglePause();
     }
 
     // ---------------------------------------------------------
-    // Pause / Quest panel
+    // Pause
     // ---------------------------------------------------------
     public void TogglePause()
     {
-        // بعد از پایان مرحله، حتی در فاصله‌ی کوتاه قبل از نمایش پنل هم توقف فعال نشود.
         if (gameEnded)
             return;
 
-        // وقتی پنل برد یا باخت باز است، کلید Esc کاری نکند
         if (losePanel.activeSelf || victoryPanel.activeSelf)
             return;
 
         SetPause(!activePause);
     }
 
-    void SetPause(bool pause)
+    private void SetPause(bool pause)
     {
         activePause = pause;
         Time.timeScale = pause ? 0 : 1;
-        pausePanel.SetActive(pause);
 
-        controllFreack.SetActive(!pause);
+        if (pausePanel != null)
+            pausePanel.SetActive(pause);
 
-        //foreach (var cfo in controllFreack_Objects)
-        //{
-        //    if (cfo != null)
-        //        cfo.SetActive(!pause);
-        //}
+        if (controllFreack != null)
+            controllFreack.SetActive(!pause);
     }
 
+    // ---------------------------------------------------------
+    // تشخیص پایان مرحله
+    // ---------------------------------------------------------
     public void OneEnemyDown()
     {
-        // اگر بازی تمام شده (مثلاً بازیکن مرده)، کاری نکن
         if (gameEnded || AllEnemys <= 0)
             return;
 
@@ -98,28 +93,23 @@ public class MissionManager : MonoBehaviour
         SetEnemyUI(AllEnemys);
 
         if (AllEnemys == 0)
-        {
-            // پرچم را بالا ببر تا مرگ بعد از این، باخت ثبت نکند
-            gameEnded = true;
-            StartCoroutine(Finish_Mission());
-        }
+            FinishMission(true);
     }
 
-    // باخت به دلیل تمام‌شدن مهمات در حالی که هنوز دشمن باقی مانده است
-    public void LoseBecauseNoAmmo()
+    // تمام مسیرهای برد و باخت از این متد عبور می‌کنند.
+    // noAmmo فقط مشخص می‌کند قبل از پنل شکست، پیام اتمام مهمات نمایش داده شود.
+    public void FinishMission(bool won, bool noAmmo = false)
     {
-        if (gameEnded || AllEnemys <= 0)
+        if (gameEnded)
             return;
 
         gameEnded = true;
         activePause = false;
+        Time.timeScale = 1f;
 
+        // ثبت پاداش و امتیاز فقط یک بار و فقط برای برد یا باخت واقعی
         if (RoundManager.Instance != null)
-            RoundManager.Instance.EndRound(false);
-
-        if (Victory.instance != null)
-            Victory.instance.gameActive = false;
-
+            RoundManager.Instance.EndRound(won);
 
         if (controllFreack != null)
             controllFreack.SetActive(false);
@@ -127,106 +117,121 @@ public class MissionManager : MonoBehaviour
         if (pausePanel != null)
             pausePanel.SetActive(false);
 
-        if (noAmmoPanel != null)
-            noAmmoPanel.SetActive(true);
+        // به‌روزرسانی اطلاعات نتیجه و پخش صدای مخصوص برد یا باخت
+        if (Victory.instance != null)
+        {
+            Victory.instance.gameActive = false;
+            Victory.instance.ShowRoundResult(won);
+            Victory.instance.PlayResultAudio(won);
+        }
 
-        StartCoroutine(ShowLosePanel());
+        if (won)
+        {
+            SaveMissionProgress();
+        }
+        else if (noAmmo && noAmmoPanel != null)
+        {
+            noAmmoPanel.SetActive(true);
+        }
+
+        StartCoroutine(ShowResultPanel(won, noAmmo));
     }
 
-    private IEnumerator ShowLosePanel()
+    // ---------------------------------------------------------
+    // نمایش پنل نهایی
+    // ---------------------------------------------------------
+    private IEnumerator ShowResultPanel(bool won, bool noAmmo)
     {
-        yield return new WaitForSecondsRealtime(2f);
+        float delay = noAmmo ? 2f : 1f;
+        yield return new WaitForSecondsRealtime(delay);
+
+        if (noAmmoPanel != null)
+            noAmmoPanel.SetActive(false);
+
         Time.timeScale = 0f;
 
-        noAmmoPanel.SetActive(false);
-
-        if (Victory.instance != null)
-            Victory.instance.ShowRoundResult(false);
-
-        if (losePanel != null)
-            losePanel.SetActive(true);
+        if (won)
+        {
+            if (victoryPanel != null)
+                victoryPanel.SetActive(true);
+        }
+        else
+        {
+            if (losePanel != null)
+                losePanel.SetActive(true);
+        }
     }
 
-    // ---------------------------------------------------------
-    // پایان مرحله
-    // ---------------------------------------------------------
-    IEnumerator Finish_Mission()
+    // ذخیره پیشرفت مرحله فقط در صورت پیروزی
+    private void SaveMissionProgress()
     {
-        yield return new WaitForSeconds(1);
-        if (!Player.instance.playerIsLoose)
+        int nextMissionNumber = GetCurrentActiveMission() + 1;
+        string key = ProgressKey();
+
+        int currentActiveMission = SecurePrefs.GetInt(key, 1);
+        if (nextMissionNumber > currentActiveMission)
         {
-            if (RoundManager.Instance != null)
-                RoundManager.Instance.EndRound(true);
-
-            if (Victory.instance != null)
-                Victory.instance.ShowRoundResult(true);
-
-            //GoldManager.instance.SetMissionReward(mission.missionReward);
-
-            // جمع کل جایزه مرحله
-            //GoldManager.instance.TotalReward();
-
-            // ذخیره سکه جمع آوری شده در مرحله
-            //GoldManager.instance.SetGold();
-
-            // دشمنان نابود شده برای بخش دستاوردها
-
-
-
-
-            controllFreack.SetActive(false);
-            victoryPanel.SetActive(true);
-
-            Victory.instance.ShowVictory();
+            SecurePrefs.SetInt(key, nextMissionNumber);
+            SecurePrefs.Save();
         }
     }
 
     // ---------------------------------------------------------
-    // رابط کاربری تعداد کله کشته ها
+    // رابط کاربری تعداد دشمن‌های باقی‌مانده
     // ---------------------------------------------------------
-
     public void SetEnemyUI(int allEnemyValue)
     {
-        allEnemysText.text = allEnemyValue.ToString();
+        if (allEnemysText != null)
+            allEnemysText.text = allEnemyValue.ToString();
     }
 
+    private string ProgressKey()
+    {
+        return "currentActiveMission_" + Season_KEY;
+    }
+
+    // شناسه فعلی مأموریت در فصل
+    private int GetCurrentActiveMission()
+    {
+        return SecurePrefs.GetInt(ProgressKey(), 1);
+    }
+
+    // برای سازگاری با محل قبلی ذخیره پیشرفت فصل
+    public string Season_KEY;
 
     // ---------------------------------------------------------
     // دکمه‌های منو
     // ---------------------------------------------------------
     public void BackToMainMenu()
     {
-        // اگر این تابع هنگام بازی فعال صدا زده شد، دور ناتمام را بدون ثبت نتیجه کنار بگذار.
         if (!gameEnded)
             DiscardUnfinishedRound();
 
-        Time.timeScale = 1;
+        Time.timeScale = 1f;
         LoadingScene.instance.FastLoad("Hub");
     }
 
     public void RestatMission()
     {
-        Time.timeScale = 1;
+        Time.timeScale = 1f;
         LoadingScene.instance.LoadNewScene(sceneName);
     }
 
-    // باخت
     public void lose_Restart()
     {
-        Time.timeScale = 1;
+        Time.timeScale = 1f;
         LoadingScene.instance.LoadNewScene(sceneName);
     }
 
     public void lose_Exit()
     {
-        Time.timeScale = 1;
+        Time.timeScale = 1f;
         LoadingScene.instance.FastLoad("Hub");
     }
 
-    // توقف
     public void Pause_Restart()
     {
-        Time.timeScale = 1;
+        Time.timeScale = 1f;
         LoadingScene.instance.LoadNewScene(sceneName);
     }
 
@@ -243,11 +248,10 @@ public class MissionManager : MonoBehaviour
 
         DiscardUnfinishedRound();
 
-        Time.timeScale = 1;
+        Time.timeScale = 1f;
         LoadingScene.instance.FastLoad("Hub");
     }
 
-    // اطلاعات موقت دور را دور می‌ریزد؛ هیچ سکه، کشتار یا امتیازی تغییر نمی‌کند.
     private void DiscardUnfinishedRound()
     {
         if (RoundManager.Instance != null)
