@@ -25,6 +25,12 @@ public class EnemyPM : MonoBehaviour
     // true یعنی ساخت اولیه تمام شده و می‌شود بازی را شروع کرد
     public bool IsReady { get; private set; }
 
+    // بررسی می‌کند آیا برای این کلید، Pool معتبر تعریف شده است.
+    public bool HasPool(string key)
+    {
+        return !string.IsNullOrEmpty(key) && pools.ContainsKey(key);
+    }
+
     private void Awake()
     {
         if (instance != null && instance != this)
