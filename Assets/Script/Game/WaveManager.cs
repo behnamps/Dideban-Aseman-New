@@ -28,8 +28,8 @@ public class WaveManager : MonoBehaviour
     }
 
     [Header("دشمن‌های مجاز این مرحله")]
-    [Tooltip("کلید هر دشمن باید دقیقاً با PoolItem.key در EnemyPM یکی باشد.")]
-    [SerializeField] private List<string> allowedEnemyKeys = new List<string>();
+    [Tooltip("Prefab دشمن‌هایی را که اجازه دارند در این مرحله ظاهر شوند، از Project به این لیست بکش.")]
+    [SerializeField] private List<GameObject> allowedEnemyPrefabs = new List<GameObject>();
 
     [Header("تعداد موج‌ها (تنظیم جداگانه برای هر صحنه)")]
     [Min(1)] [SerializeField] private int minWaveCount = 3;
@@ -143,16 +143,16 @@ public class WaveManager : MonoBehaviour
     {
         validEnemyKeys.Clear();
 
-        if (allowedEnemyKeys != null)
+        if (allowedEnemyPrefabs != null)
         {
-            foreach (string key in allowedEnemyKeys)
+            foreach (GameObject prefab in allowedEnemyPrefabs)
             {
-                if (string.IsNullOrWhiteSpace(key))
+                if (prefab == null)
                     continue;
 
-                if (!EnemyPM.instance.HasPool(key))
+                if (!EnemyPM.instance.TryGetPoolKey(prefab, out string key))
                 {
-                    Debug.LogWarning("WaveManager: کلید دشمن در EnemyPM پیدا نشد: " + key, this);
+                    Debug.LogWarning("WaveManager: این Prefab در EnemyPM Pool ندارد: " + prefab.name, this);
                     continue;
                 }
 
@@ -163,7 +163,7 @@ public class WaveManager : MonoBehaviour
 
         if (validEnemyKeys.Count == 0)
         {
-            Debug.LogError("WaveManager: هیچ دشمن معتبری در Allowed Enemy Keys انتخاب نشده است.", this);
+            Debug.LogError("WaveManager: هیچ Prefab معتبری در Allowed Enemy Prefabs انتخاب نشده است.", this);
             SetInfo("دشمن معتبری انتخاب نشده است");
             return false;
         }
