@@ -139,7 +139,7 @@ public class MissionManager : MonoBehaviour
         float delay = noAmmo ? 2f : 1f;
         yield return new WaitForSecondsRealtime(delay);
 
-        if (noAmmoPanel != null)
+        if (noAmmo && noAmmoPanel != null)
             noAmmoPanel.SetActive(false);
 
         Time.timeScale = 0f;
