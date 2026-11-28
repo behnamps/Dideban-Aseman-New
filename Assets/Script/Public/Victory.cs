@@ -87,6 +87,7 @@ public class Victory : MonoBehaviour
     {
         gameActive = false;
         StopOtherAudioSources();
+        DroneAudio.instance.DisableAllSounds();  // توقف تمام صدای درون به خاطر اینکه همشون رویه یه آبجکت هستند
 
         if (audiosource == null)
             return;

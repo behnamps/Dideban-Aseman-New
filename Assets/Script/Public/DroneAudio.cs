@@ -20,6 +20,7 @@ public class DroneAudio : MonoBehaviour {
     [Header("Audio Sources")]
     [SerializeField] private AudioSource audioSource1;
     [SerializeField] private AudioSource audioSource2;
+    [SerializeField] private AudioSource audioSource3;
 
     [Header("Audio Clips")]
     [SerializeField] private AudioClip missile;
@@ -45,6 +46,23 @@ public class DroneAudio : MonoBehaviour {
     [SerializeField] private AudioClip miniAlarm1Sfx;
     [SerializeField] private AudioClip miniAlarm2Sfx;
     [SerializeField] private AudioClip alarmSfx;
+
+
+    #region Disable All Sounds
+
+    public void DisableAllSounds()
+    {
+        audioSource1.Stop();
+        audioSource1.enabled = false;
+
+        audioSource2.Stop();
+        audioSource2.enabled = false;
+
+        audioSource3.Stop();
+        audioSource3.enabled = false;
+    }
+
+    #endregion
 
     #region Ak47 Weapon Audio
 
