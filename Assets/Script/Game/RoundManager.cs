@@ -281,7 +281,7 @@ public class RoundManager : MonoBehaviour
         if (MissionManager.instance.gameEnded || MissionManager.instance.AllEnemys <= 0) return;
         if (Victory.instance == null || !Victory.instance.gameActive) return;
 
-        MissionManager.instance.LoseBecauseNoAmmo();
+        MissionManager.instance.FinishMission(false, true);
     }
 
     // دمیج نهایی یک سلاح = دمیج پایه‌ی همان سلاح × ضریب ارتقا
