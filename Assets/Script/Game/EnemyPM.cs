@@ -25,6 +25,30 @@ public class EnemyPM : MonoBehaviour
     // true یعنی ساخت اولیه تمام شده و می‌شود بازی را شروع کرد
     public bool IsReady { get; private set; }
 
+    // کلید Pool مربوط به یک Prefab را پیدا می‌کند.
+    public bool TryGetPoolKey(GameObject prefab, out string key)
+    {
+        key = null;
+
+        if (prefab == null)
+            return false;
+
+        for (int i = 0; i < poolItems.Count; i++)
+        {
+            PoolItem item = poolItems[i];
+
+            if (item.prefab == prefab &&
+                !string.IsNullOrEmpty(item.key) &&
+                pools.ContainsKey(item.key))
+            {
+                key = item.key;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void Awake()
     {
         if (instance != null && instance != this)
