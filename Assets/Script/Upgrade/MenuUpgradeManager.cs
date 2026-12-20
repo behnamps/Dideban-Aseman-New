@@ -22,7 +22,6 @@ public class MenuUpgradeManager : MonoBehaviour
     private class UpgradeSettings
     {
         [Header("نمایش و قیمت")]
-        public string title;
         public int maxLevel = 5;
         public int basePrice = 100;
         public float priceGrowth = 1.25f;
@@ -77,7 +76,6 @@ public class MenuUpgradeManager : MonoBehaviour
     [Header("تنظیمات ارتقای دمیج")]
     [SerializeField] private UpgradeSettings damageUpgrade = new UpgradeSettings
     {
-        title = "دمیج سلاح‌ها",
         baseValue = 1f,
         valuePerLevel = 0.1f
     };
@@ -85,7 +83,6 @@ public class MenuUpgradeManager : MonoBehaviour
     [Header("تنظیمات ارتقای مهمات")]
     [SerializeField] private UpgradeSettings ammoUpgrade = new UpgradeSettings
     {
-        title = "مهمات",
         baseValue = 1f,
         valuePerLevel = 0.1f
     };
@@ -93,7 +90,6 @@ public class MenuUpgradeManager : MonoBehaviour
     [Header("تنظیمات ارتقای سلامت پایگاه")]
     [SerializeField] private UpgradeSettings healthUpgrade = new UpgradeSettings
     {
-        title = "سلامت پایگاه",
         baseValue = 100f,
         valuePerLevel = 10f
     };
@@ -112,15 +108,11 @@ public class MenuUpgradeManager : MonoBehaviour
 
     private readonly List<ButtonBinding> buttonBindings = new List<ButtonBinding>();
 
-    // اگر منو دوباره بارگذاری شد، تنظیمات مرکزی حفظ می‌شوند و فقط UI جدید متصل می‌شود.
+    // مدیر جدید منو جای نسخه‌ی قبلی را می‌گیرد تا ارجاع‌های UI تازه استفاده شوند.
     private void Awake()
     {
         if (Instance != null && Instance != this)
-        {
-            Instance.CopyConfigurationAndCards(this);
-            Destroy(gameObject);
-            return;
-        }
+            Destroy(Instance.gameObject);
 
         Instance = this;
         DontDestroyOnLoad(gameObject);
@@ -148,26 +140,6 @@ public class MenuUpgradeManager : MonoBehaviour
 
         if (Instance == this)
             Instance = null;
-    }
-
-    private void CopyConfigurationAndCards(MenuUpgradeManager source)
-    {
-        damageUpgrade = source.damageUpgrade;
-        ammoUpgrade = source.ammoUpgrade;
-        healthUpgrade = source.healthUpgrade;
-
-        baseAmmo = source.baseAmmo != null
-            ? (int[])source.baseAmmo.Clone()
-            : new int[DataManager.WeaponCount];
-
-        baseDamage = source.baseDamage != null
-            ? (float[])source.baseDamage.Clone()
-            : new float[DataManager.WeaponCount];
-
-        upgradeCards = source.upgradeCards;
-
-        BindButtons();
-        RefreshAllCards();
     }
 
     // ------------------------------------------------------------
