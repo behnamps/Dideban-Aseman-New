@@ -20,6 +20,7 @@ public class EnemySuicideMover : MonoBehaviour
     // فاصله‌ای که در آن دشمن منفجر می‌شود (از Range در NewLoader)
     private float explosionRange;
     private float myDamage;
+    private int goldReward;
 
     // آیا اطلاعات از NewLoader خوانده شده است
     private bool dataLoaded;
@@ -47,7 +48,7 @@ public class EnemySuicideMover : MonoBehaviour
     }
 
 
-    // خواندن رنج انفجار و دمیج از NewLoader
+    // خواندن رنج انفجار، دمیج و پاداش از NewLoader
     // اگر NewLoader هنوز آماده نبود false برمی‌گرداند و فریم بعد دوباره تلاش می‌شود
     private bool LoadData()
     {
@@ -64,6 +65,7 @@ public class EnemySuicideMover : MonoBehaviour
 
         explosionRange = data.Range;
         myDamage = data.damage;
+        goldReward = data.gold_reward;
         dataLoaded = true;
 
         return true;
@@ -135,6 +137,12 @@ public class EnemySuicideMover : MonoBehaviour
         // توقف ماشین
         if (agent != null && agent.enabled)
             agent.isStopped = true;
+
+        // ثبت کشته‌شدن و پاداش قبل از دمیج؛ چون ممکن است همین انفجار مرحله را تمام کند.
+        if (RoundManager.Instance != null)
+            RoundManager.Instance.AddKill(goldReward);
+        else
+            Debug.LogWarning("EnemySuicideMover: RoundManager instance not found; kill reward was not recorded.", this);
 
         Player.instance.TakeDamagePlayer(myDamage);
 
