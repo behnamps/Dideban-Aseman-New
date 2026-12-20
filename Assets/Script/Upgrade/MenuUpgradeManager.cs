@@ -380,7 +380,7 @@ public class MenuUpgradeManager : MonoBehaviour
         for (int i = 0; i < upgradeCards.Length; i++)
         {
             if (upgradeCards[i] == null)
-                upgradeCards[i] = new UpgradeCard();
+                upgradeCards[i] = new UpgradeCard { type = (UpgradeType)i };
         }
     }
 
