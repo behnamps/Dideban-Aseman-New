@@ -20,12 +20,9 @@ public class PlayerLook : MonoBehaviour
     private float xRotation;
     private float yRotation;
 
-    // زاویه‌ی فعلی (بعد از نرم‌شدن)، نسبت به جهت اولیه‌ی Drone
+    // زاویه‌ی فعلی (بعد از نرم‌شدن)، همین به transform اعمال می‌شود
     private float currentXRotation;
     private float currentYRotation;
-
-    // چرخش محلی اولیه؛ در هر صحنه مبنای محدودیت‌های نگاه است
-    private Quaternion baseLocalRotation;
 
     // سرعت‌های داخلی که SmoothDamp خودش نگه می‌دارد (دست نزن)
     private float xRotationV;
@@ -56,21 +53,21 @@ public class PlayerLook : MonoBehaviour
             lookSensitivity
         );
 
-        // ذخیره جهت اولیه Drone در همین صحنه به‌عنوان مرکز چرخش
-        baseLocalRotation = transform.localRotation;
+        // گرفتن زاویه‌ی شروع آبجکت تا دوربین اول بازی نپرد
+        Vector3 startRotation = transform.localEulerAngles;
 
-        // مقدار چرخش بازیکن نسبت به جهت اولیه از صفر شروع می‌شود
-        xRotation = 0f;
-        yRotation = 0f;
+        xRotation = NormalizeAngle(startRotation.x);
+        yRotation = NormalizeAngle(startRotation.y);
 
-        currentXRotation = 0f;
-        currentYRotation = 0f;
+        // زاویه‌ی فعلی را برابر هدف می‌گذاریم تا در شروع نرم‌شدن اضافی نداشته باشیم
+        currentXRotation = xRotation;
+        currentYRotation = yRotation;
     }
 
 
     private void Update()
     {
-        if (Victory.instance == null || !Victory.instance.gameActive)
+        if (!Victory.instance.gameActive)
             return;
 
         Vector2 lookAxis = FixedTouchField.Instance != null ? FixedTouchField.Instance.TouchDist : Vector2.zero;
@@ -100,14 +97,21 @@ public class PlayerLook : MonoBehaviour
         currentXRotation = Mathf.SmoothDamp(currentXRotation, xRotation, ref xRotationV, lookSmoothDamp);
         currentYRotation = Mathf.SmoothDamp(currentYRotation, yRotation, ref yRotationV, lookSmoothDamp);
 
-        // چرخش نسبی را روی جهت اولیه‌ی همین صحنه اعمال می‌کنیم
-        newRotation = baseLocalRotation * Quaternion.Euler(
-            currentXRotation,
-            currentYRotation,
-            0f
-        );
+        // ساخت چرخش نهایی از دو زاویه (محور Z صفر است تا دوربین کج نشود)
+        newRotation = Quaternion.Euler(currentXRotation, currentYRotation, 0f);
 
         // اعمال چرخش روی آبجکت
         transform.localRotation = newRotation;
+    }
+
+
+    // تبدیل زاویه از بازه‌ی 0 تا 360 به -180 تا 180
+    // (چون Clamp روی عددهایی مثل 350 درجه درست کار نمی‌کند، ولی روی -10 کار می‌کند)
+    private float NormalizeAngle(float angle)
+    {
+        if (angle > 180f)
+            angle -= 360f;
+
+        return angle;
     }
 }
