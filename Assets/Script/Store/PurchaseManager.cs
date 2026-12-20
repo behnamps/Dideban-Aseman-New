@@ -118,8 +118,8 @@ public class PurchaseManager : MonoBehaviour
 
     // ---------- مصرف خریدهای جامونده (فقط برای بسته‌های حمایتی) ----------
 
-    // اگه از خرید قبلی این محصول چیزی مصرف‌نشده مونده، مصرفش می‌کنه
-    // این رو قبل از هر خرید حمایتی صدا می‌زنیم
+    // ابزار کمکی برای مصرف یک خرید جامانده از نوع Consumable.
+    // برای محصولات دائمی (Non-Consumable) هرگز از این متد استفاده نکن.
     public async Task ConsumeLeftover(string productId)
     {
         string token = await RecoverPurchase(productId);
