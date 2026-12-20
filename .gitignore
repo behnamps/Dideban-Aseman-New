@@ -1,16 +1,39 @@
-# Ignore everything
-*
+# Unity generated files and folders
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+MemoryCaptures/
+Recordings/
 
-# Allow gitignore
-!/.gitignore
+# IDE and editor files
+.vs/
+.idea/
+.vscode/
 
-# Allow Script folder
-!/Assets/
-!/Assets/Script/
-!/Assets/Script/**/
+# Visual Studio generated files
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svclog
+*.pdb
+*.mdb
 
-# Allow C# Script
-!/Assets/Script/**/*.cs
+# JetBrains Rider
+*.sln.iml
 
-# Allow script metadata
-!/Assets/Script/**/*.cs.meta
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Keep Unity project content under version control:
+# Assets/, Packages/, ProjectSettings/ and all *.meta files.
