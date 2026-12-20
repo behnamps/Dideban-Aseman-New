@@ -117,7 +117,8 @@ public class MissionManager : MonoBehaviour
         if (pausePanel != null)
             pausePanel.SetActive(false);
 
-        // به‌روزرسانی اطلاعات نتیجه و پخش صدای مخصوص برد یا باخت
+        // توقف کنترل بازیکن و آماده‌کردن اطلاعات نتیجه
+        // صدای برد/باخت هنگام نمایش پنل نهایی پخش می‌شود تا با تصویر هم‌زمان باشد.
         if (Victory.instance != null)
         {
             Victory.instance.gameActive = false;
@@ -145,6 +146,7 @@ public class MissionManager : MonoBehaviour
 
         Time.timeScale = 0f;
 
+        // نمایش پنل نهایی و پخش صدای همان نتیجه در یک فریم
         if (won)
         {
             if (victoryPanel != null)
@@ -155,6 +157,9 @@ public class MissionManager : MonoBehaviour
             if (losePanel != null)
                 losePanel.SetActive(true);
         }
+
+        if (Victory.instance != null)
+            Victory.instance.PlayResultAudio(won);
     }
 
     // ---------------------------------------------------------
