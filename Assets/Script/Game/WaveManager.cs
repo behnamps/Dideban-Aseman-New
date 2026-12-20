@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -67,7 +68,7 @@ public class WaveManager : MonoBehaviour
     [Header("پنل شروع بازی")]
     [SerializeField] private GameObject startPanel;
     [SerializeField] private Button startButton;
-    [SerializeField] private Text infoText;
+    [SerializeField] private TMP_Text infoText;
 
     private readonly List<Transform> validSpawnPoints = new List<Transform>();
     private readonly List<string> validEnemyKeys = new List<string>();

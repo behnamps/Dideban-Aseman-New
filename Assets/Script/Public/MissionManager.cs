@@ -122,7 +122,6 @@ public class MissionManager : MonoBehaviour
         {
             Victory.instance.gameActive = false;
             Victory.instance.ShowRoundResult(won);
-            Victory.instance.PlayResultAudio(won);
         }
 
         if (!won && noAmmo && noAmmoPanel != null)
@@ -136,8 +135,10 @@ public class MissionManager : MonoBehaviour
     // ---------------------------------------------------------
     private IEnumerator ShowResultPanel(bool won, bool noAmmo)
     {
-        float delay = noAmmo ? 2f : 1f;
+        float delay = (won || noAmmo) ? 2f : 1f;
         yield return new WaitForSecondsRealtime(delay);
+
+        Victory.instance.PlayResultAudio(won);
 
         if (noAmmo && noAmmoPanel != null)
             noAmmoPanel.SetActive(false);
