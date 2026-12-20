@@ -57,6 +57,9 @@ public class PurchaseManager : MonoBehaviour
     // اگه پیدا کنه توکنش رو برمی‌گردونه، وگرنه متن خالی
     public async Task<string> RecoverPurchase(string productId)
     {
+        if (!_isConnected || _payment == null)
+            return "";
+
         var result = await _payment.GetPurchases();
 
         if (result.status != Status.Success || result.data == null)
@@ -67,13 +70,49 @@ public class PurchaseManager : MonoBehaviour
 
         foreach (PurchaseInfo purchase in result.data)
         {
-            if (purchase.productId == productId)
-            {
-                return purchase.purchaseToken;
-            }
+            if (purchase == null)
+                continue;
+
+            if (purchase.productId != productId)
+                continue;
+
+            if (string.IsNullOrEmpty(purchase.purchaseToken))
+                continue;
+
+            return purchase.purchaseToken;
         }
 
         return "";
+    }
+
+    // بررسی می‌کند یک خرید هنوز در فهرست خریدهای مصرف‌نشده بازار وجود دارد یا نه.
+    // null یعنی دریافت فهرست خریدها ناموفق بوده و نمی‌توان با اطمینان تصمیم گرفت.
+    public async Task<bool?> IsPurchasePending(string productId, string purchaseToken)
+    {
+        if (!_isConnected || _payment == null)
+            return null;
+
+        var result = await _payment.GetPurchases();
+
+        if (result.status != Status.Success || result.data == null)
+        {
+            Debug.LogWarning("GetPurchases failed: " + result.message);
+            return null;
+        }
+
+        foreach (PurchaseInfo purchase in result.data)
+        {
+            if (purchase == null)
+                continue;
+
+            if (purchase.productId == productId &&
+                purchase.purchaseToken == purchaseToken)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
 
