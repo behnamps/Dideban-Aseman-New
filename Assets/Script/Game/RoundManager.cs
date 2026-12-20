@@ -11,50 +11,25 @@ public class WeaponSlot
 }
 
 // مدیر دور بازی؛ روی یک آبجکت در هر صحنه‌ی بازی قرار می‌گیرد
-// پیشنهاد: یک بار پرش کن و Prefab کن، بعد در هر صحنه فقط LevelData را عوض کن
-//
-// کارهایش:
-//   1) شروع دور: انتخاب تصادفی سلاح‌ها، خاموش کردن سلاح‌های انتخاب‌نشده،
-//      حساب مهمات، ضریب دمیج و HP پایگاه
-//   2) وسط دور: جمع کردن سکه و تعداد کشته‌ها در حافظه (بدون ذخیره)
-//   3) پایان دور: ثبت برد یا باخت (امتیاز و سکه) و ذخیره
-//
-// اسکریپت‌های سلاح مقدارهایشان را در Start از همین‌جا می‌خوانند (نه در Awake)
+// مقادیر پایه و تنظیمات دائمی ارتقاها را از MenuUpgradeManager می‌گیرد.
 public class RoundManager : MonoBehaviour
 {
-    // دسترسی ساده از بقیه‌ی اسکریپت‌های همین صحنه
     public static RoundManager Instance { get; private set; }
 
     [Header("فایل مرحله‌ی همین صحنه")]
     public LevelData levelData;
 
-    [Header("پروفایل‌های ارتقا (همان سه فایل ثابت پروژه)")]
-    public UpgradeData damageUpgrade;    // ضریب دمیج همه‌ی سلاح‌ها
-    public UpgradeData ammoUpgrade;      // ضریب مهمات همه‌ی سلاح‌ها
-    public UpgradeData healthUpgrade;    // HP پایگاه
-
-    [Header("مهمات پایه‌ی هر دور (قبل از ارتقا)")]
-    [Tooltip("به ترتیب شماره‌ی سلاح: 0 اتوکنون، 1 هوی‌کنون، 2 راکت لانچر، 3 هومینگ میسل")]
-    public int[] baseAmmo = new int[DataManager.WeaponCount] { 200, 10, 5, 4 };
-
-    [Header("دمیج پایه‌ی هر سلاح (قبل از ارتقا)")]
-    [Tooltip("به ترتیب شماره‌ی سلاح (0 اتوکنون، 1 هوی‌کنون، 2 راکت لانچر، 3 هومینگ میسل)؛ مقدار فعلی Inspector هر سلاح را اینجا بنویس")]
-    public float[] baseDamage = new float[DataManager.WeaponCount];
-
-    [Header("پایگاه")]
-    public int baseHpFallback = 100;     // اگر پروفایل سلامت خالی بود، این HP استفاده می‌شود
-
-    [Header("سلاح‌ها (به ترتیب شماره‌ی سلاح: اتوکنون، هوی‌کنون، راکت لانچر، هومینگ میسل)")]
+    [Header("سلاح‌ها (به ترتیب: 0 اتوکنون، 1 هوی‌کنون، 2 راکت لانچر، 3 هومینگ میسل)")]
     public WeaponSlot[] weapons = new WeaponSlot[DataManager.WeaponCount];
 
-    // شماره‌ی سلاح‌های مستقل (می‌توانند تنها بیایند): اتوکنون 0، هوی‌کنون 1، راکت لانچر 2
-    // هومینگ میسل (شماره 3) وابسته است و هیچ‌وقت تنها نمی‌آید
+    // شماره‌ی سلاح‌های مستقل؛ هومینگ میسل (شماره 3) وابسته است.
     private static readonly int[] IndependentWeapons = { 0, 1, 2 };
 
     // وضعیت این دور
     private bool[] weaponActive = new bool[DataManager.WeaponCount];
     private int[] startAmmo = new int[DataManager.WeaponCount];
     private int[] remainingAmmo = new int[DataManager.WeaponCount];
+    private float[] weaponDamage = new float[DataManager.WeaponCount];
     private int activePlayerProjectiles;
     private int firstWeapon = 0;
     private float damageMultiplier = 1f;
@@ -67,16 +42,13 @@ public class RoundManager : MonoBehaviour
 
     // نتیجه‌ی آخرین دور (برای صفحه‌ی نتیجه)
     public bool LastWon { get; private set; }
-    public int LastScoreChange { get; private set; }   // مثبت در برد، منفی در باخت
-    public int LastGold { get; private set; }          // کل سکه‌ی این دور (برد + دشمن‌ها)
-    public int LastEnemyGold { get; private set; }     // سکه‌ی دشمن‌های کشته‌شده
-    public int LastStageGold { get; private set; }     // پاداش ثابت مرحله در برد
+    public int LastScoreChange { get; private set; }
+    public int LastGold { get; private set; }
+    public int LastEnemyGold { get; private set; }
+    public int LastStageGold { get; private set; }
     public int LastKills { get; private set; }
-    public int LastScoreAfter { get; private set; }    // امتیاز کل بعد از پایان دور
+    public int LastScoreAfter { get; private set; }
 
-    // ------------------------------------------------------------
-    // شروع دور
-    // ------------------------------------------------------------
     private void Awake()
     {
         Instance = this;
@@ -101,41 +73,41 @@ public class RoundManager : MonoBehaviour
             return;
         }
 
+        // تنظیمات پایه و ارتقاها فقط از مدیر منوی اصلی خوانده می‌شوند.
+        MenuUpgradeManager upgrades = MenuUpgradeManager.Instance;
+        if (upgrades == null)
+        {
+            Debug.LogError("RoundManager: MenuUpgradeManager پیدا نشد. بازی را از منوی اصلی اجرا کن.");
+            return;
+        }
+
         PickWeapons(levelData.randomWeaponCount);
         ApplyWeaponSlots();
 
-        // ضریب ارتقای مهمات و دمیج
-        float ammoMultiplier = UpgradeValue(ammoUpgrade, 1f);
-        damageMultiplier = UpgradeValue(damageUpgrade, 1f);
+        float ammoMultiplier = upgrades.AmmoMultiplier;
+        damageMultiplier = upgrades.DamageMultiplier;
 
-        // مهمات هر سلاح فعال = مهمات پایه × ضریب ارتقا
         for (int i = 0; i < DataManager.WeaponCount; i++)
         {
-            if (weaponActive[i] && baseAmmo != null && i < baseAmmo.Length)
-                startAmmo[i] = Mathf.RoundToInt(baseAmmo[i] * ammoMultiplier);
+            // مهمات پایه‌ی هر سلاح × ضریب ارتقای مهمات
+            if (weaponActive[i])
+                startAmmo[i] = Mathf.Max(0, Mathf.RoundToInt(upgrades.GetBaseAmmo(i) * ammoMultiplier));
             else
                 startAmmo[i] = 0;
 
-            // مهمات باقی‌مانده در ابتدا برابر مهمات شروع است.
             remainingAmmo[i] = startAmmo[i];
+
+            // دمیج نهایی هر سلاح از مقدار پایه‌ی مرکزی و ضریب ارتقا محاسبه می‌شود.
+            weaponDamage[i] = upgrades.GetBaseDamage(i) * damageMultiplier;
+
+            if (weaponActive[i] && weaponDamage[i] <= 0f)
+                Debug.LogWarning("MenuUpgradeManager: دمیج پایه‌ی سلاح شماره‌ی " + i + " تعریف نشده است.");
         }
 
-        // هشدار: اگر دمیج پایه‌ی یک سلاح فعال را فراموش کردی بنویسی
-        for (int i = 0; i < DataManager.WeaponCount; i++)
-        {
-            if (weaponActive[i] && (baseDamage == null || i >= baseDamage.Length || baseDamage[i] <= 0f))
-                Debug.LogWarning("RoundManager: دمیج پایه‌ی سلاح شماره‌ی " + i + " صفر است.");
-        }
-
-        // HP پایگاه از ارتقای سلامت
-        baseHp = Mathf.Max(1, Mathf.RoundToInt(
-            UpgradeValue(healthUpgrade, baseHpFallback)));
+        // HP پایگاه از پروفایل مرکزی ارتقای سلامت
+        baseHp = upgrades.BaseHp;
     }
 
-    // انتخاب تصادفی سلاح‌ها
-    // اول یکی از سه سلاح مستقل انتخاب می‌شود (همیشه)
-    // بقیه‌ی جاها از سلاح‌های باقی‌مانده (شامل رهگیر) پر می‌شود، بدون تکرار
-    // چون جای اول همیشه مستقل است، رهگیر هیچ‌وقت تنها نمی‌ماند
     private void PickWeapons(int count)
     {
         count = Mathf.Clamp(count, 1, DataManager.WeaponCount);
@@ -147,12 +119,10 @@ public class RoundManager : MonoBehaviour
         for (int i = 0; i < DataManager.WeaponCount; i++)
             pool.Add(i);
 
-        // سلاح اول: یکی از مستقل‌ها
         firstWeapon = IndependentWeapons[Random.Range(0, IndependentWeapons.Length)];
         weaponActive[firstWeapon] = true;
         pool.Remove(firstWeapon);
 
-        // سلاح‌های بعدی: از باقی‌مانده‌ها
         for (int n = 1; n < count; n++)
         {
             int index = Random.Range(0, pool.Count);
@@ -161,8 +131,6 @@ public class RoundManager : MonoBehaviour
         }
     }
 
-    // سلاح‌های انتخاب‌نشده را همراه با همه‌ی UI خودشان خاموش می‌کند
-    // سلاح‌های انتخاب‌شده روشن می‌شوند
     private void ApplyWeaponSlots()
     {
         if (weapons == null) return;
@@ -188,23 +156,10 @@ public class RoundManager : MonoBehaviour
         }
     }
 
-    // مقدار ارتقا در سطح فعلی بازیکن (اگر پروفایل خالی بود مقدار پشتیبان)
-    private float UpgradeValue(UpgradeData upgrade, float fallback)
-    {
-        if (upgrade == null) return fallback;
-
-        return upgrade.GetValue(DataManager.GetUpgradeLevel(upgrade.upgradeId));
-    }
-
-    // ------------------------------------------------------------
-    // مقدارهایی که سلاح‌ها و پایگاه می‌خوانند
-    // ------------------------------------------------------------
-
     // آیا این سلاح در این دور هست؟
     public bool IsWeaponActive(int weaponId)
     {
         if (weaponId < 0 || weaponId >= DataManager.WeaponCount) return false;
-
         return weaponActive[weaponId];
     }
 
@@ -212,18 +167,16 @@ public class RoundManager : MonoBehaviour
     public int GetStartAmmo(int weaponId)
     {
         if (weaponId < 0 || weaponId >= DataManager.WeaponCount) return 0;
-
         return startAmmo[weaponId];
     }
 
-    // مهمات باقی‌مانده‌ی سلاح (۰ اتوکنون، ۱ هوی‌کنون، ۲ راکت لانچر، ۳ هومینگ میسل)
+    // مهمات باقی‌مانده‌ی سلاح
     public int GetRemainingAmmo(int weaponId)
     {
         if (weaponId < 0 || weaponId >= DataManager.WeaponCount) return 0;
         return remainingAmmo[weaponId];
     }
 
-    // مجموع مهمات باقی‌مانده‌ی تمام سلاح‌های فعال
     public int GetTotalRemainingAmmo()
     {
         int total = 0;
@@ -260,7 +213,6 @@ public class RoundManager : MonoBehaviour
 
         remainingAmmo[weaponId]--;
         activePlayerProjectiles++;
-
         return true;
     }
 
@@ -284,40 +236,29 @@ public class RoundManager : MonoBehaviour
         MissionManager.instance.FinishMission(false, true);
     }
 
-    // دمیج نهایی یک سلاح = دمیج پایه‌ی همان سلاح × ضریب ارتقا
+    // دمیج نهایی یک سلاح؛ مقدار پایه و ارتقا هر دو از MenuUpgradeManager می‌آیند.
     public float GetDamage(int weaponId)
     {
         if (weaponId < 0 || weaponId >= DataManager.WeaponCount) return 0f;
-        if (baseDamage == null || weaponId >= baseDamage.Length) return 0f;
-
-        return baseDamage[weaponId] * damageMultiplier;
+        return weaponDamage[weaponId];
     }
 
-    // ضریب دمیج (اگر خودت خواستی دستی ضرب کنی)
     public float DamageMultiplier
     {
         get { return damageMultiplier; }
     }
 
-    // HP شروع پایگاه
     public int BaseHp
     {
         get { return baseHp; }
     }
 
-    // سلاحی که بازیکن باید با آن شروع کند (همیشه یکی از سلاح‌های مستقل است)
-    // اسکریپت انتخاب سلاح، همین را در شروع دور انتخاب کند
     public int FirstActiveWeapon
     {
         get { return firstWeapon; }
     }
 
-    // ------------------------------------------------------------
-    // وسط دور
-    // ------------------------------------------------------------
-
-    // هر بار دشمنی نابود شد صدا بزن؛ سکه‌ی همان دشمن را بده
-    // فقط در حافظه جمع می‌شود و ذخیره نمی‌شود (که بازی سنگین نشود)
+    // هر بار دشمنی نابود شد صدا بزن؛ سکه‌ی همان دشمن فقط در حافظه جمع می‌شود.
     public void AddKill(int goldValue)
     {
         if (roundEnded) return;
@@ -328,12 +269,8 @@ public class RoundManager : MonoBehaviour
             roundGold += goldValue;
     }
 
-    // ------------------------------------------------------------
-    // پایان دور
-    // ------------------------------------------------------------
-
     // در برد: امتیاز، پاداش مرحله، سکه‌ی دشمن‌ها و تعداد کشتار ثبت می‌شود.
-    // در باخت واقعی: جریمه‌ی امتیاز، سکه‌ی دشمن‌ها و تعداد کشتار ثبت می‌شود؛ پاداش مرحله ندارد.
+    // در باخت واقعی: جریمه‌ی امتیاز، سکه‌ی دشمن‌ها و تعداد کشتار ثبت می‌شود.
     public void EndRound(bool won)
     {
         if (roundEnded) return;
@@ -355,7 +292,6 @@ public class RoundManager : MonoBehaviour
             scoreChange = ApplyLossScore();
         }
 
-        // نتیجه را قبل از صفر کردن مقدارهای موقت ثبت می‌کنیم.
         LastWon = won;
         LastScoreChange = scoreChange;
         LastEnemyGold = roundGold;
@@ -364,13 +300,10 @@ public class RoundManager : MonoBehaviour
         LastKills = roundKills;
         LastScoreAfter = DataManager.Score;
 
-        // در برد: پاداش مرحله + سکه دشمن‌ها
-        // در باخت عادی: فقط سکه دشمن‌ها
         CommitPending(stageGold);
     }
 
     // خروج از مرحله بدون نتیجه: هیچ سکه، کشتار یا امتیازی ثبت نمی‌شود.
-    // هزینه‌ی ورود قبلاً در منوی شروع پرداخت شده و به این متد ارتباطی ندارد.
     public void DiscardRound()
     {
         if (roundEnded) return;
@@ -384,12 +317,9 @@ public class RoundManager : MonoBehaviour
     {
         int before = DataManager.Score;
         DataManager.RemoveScore(levelData.loseScore);
-
-        // امتیاز زیر صفر نمی‌رود؛ تغییر واقعی را برمی‌گردانیم.
         return DataManager.Score - before;
     }
 
-    // سکه و کشته‌های جمع‌شده را یک‌جا ذخیره می‌کند.
     private void CommitPending(int extraGold)
     {
         DataManager.AddGold(extraGold + roundGold);
@@ -399,42 +329,9 @@ public class RoundManager : MonoBehaviour
         roundKills = 0;
     }
 
-    // عدد تصادفی بین کمترین و بیشترین (هر دو شامل)؛ اگر برعکس نوشته شده بود درستش می‌کند
-    private int RandomBetween(int min, int max)
-    {
-        if (max < min)
-        {
-            int temp = min;
-            min = max;
-            max = temp;
-        }
-
-        return Random.Range(min, max + 1);
-    }
-
-    // ------------------------------------------------------------
     // جلوگیری از اشتباه در Inspector
-    // ------------------------------------------------------------
     private void OnValidate()
     {
-        if (baseAmmo == null || baseAmmo.Length != DataManager.WeaponCount)
-            System.Array.Resize(ref baseAmmo, DataManager.WeaponCount);
-
-        for (int i = 0; i < baseAmmo.Length; i++)
-        {
-            if (baseAmmo[i] < 0) baseAmmo[i] = 0;
-        }
-
-        if (baseDamage == null || baseDamage.Length != DataManager.WeaponCount)
-            System.Array.Resize(ref baseDamage, DataManager.WeaponCount);
-
-        for (int i = 0; i < baseDamage.Length; i++)
-        {
-            if (baseDamage[i] < 0f) baseDamage[i] = 0f;
-        }
-
-        if (baseHpFallback < 1) baseHpFallback = 1;
-
         if (weapons == null || weapons.Length != DataManager.WeaponCount)
             System.Array.Resize(ref weapons, DataManager.WeaponCount);
 
