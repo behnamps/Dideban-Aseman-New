@@ -20,6 +20,7 @@ public class Player : MonoBehaviour
     #endregion
 
     [Header("Fort Health")]
+    // در صورت نبودن RoundManager فقط از این مقدار به‌عنوان پشتیبان استفاده می‌شود.
     [SerializeField] private float maxHp;
 
 
@@ -53,8 +54,22 @@ public class Player : MonoBehaviour
 
     void Start()
     {
+        // مقدار اصلی جان قلعه از ارتقای مرحله در RoundManager گرفته می‌شود.
+        if (RoundManager.Instance != null)
+        {
+            maxHp = Mathf.Max(1f, RoundManager.Instance.BaseHp);
+        }
+        else
+        {
+            // حفظ رفتار قابل‌قبول در صحنه‌هایی که RoundManager ندارند.
+            maxHp = Mathf.Max(1f, maxHp);
+            Debug.LogError("Player: RoundManager instance not found. Using the Inspector fallback HP.", this);
+        }
+
         hp = maxHp;
-        healthBar.fillAmount = 1f;
+
+        if (healthBar != null)
+            healthBar.fillAmount = 1f;
     }
 
 
