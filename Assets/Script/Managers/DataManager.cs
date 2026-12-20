@@ -1,4 +1,6 @@
 using System;
+using System.Security.Cryptography;
+using System.Text;
 using UnityEngine;
 
 // مدیر داده: تنها نقطه‌ی ذخیره و خواندن سکه، امتیاز، ارتقاها و باز بودن مرحله‌ها
@@ -8,6 +10,7 @@ public static class DataManager
 {
     // نام کلیدهای ذخیره‌سازی
     private const string GoldKey = "gold";
+    private const string PurchaseRewardPrefix = "purchase_rewarded_";
     private const string ScoreKey = "score";
     private const string UpgradeLevelPrefix = "upgrade_level_";
     private const string LevelUnlockedPrefix = "level_unlocked_";
@@ -70,6 +73,40 @@ public static class DataManager
 
         SetGold((long)Gold - amount);
         return true;
+    }
+
+    // پاداش خرید مصرف‌شدنی را برای هر purchaseToken فقط یک بار ثبت می‌کند.
+    // مقدار گلد و نشانگر توکن پیش از یک Save نوشته می‌شوند تا در بازیابی خرید دوباره پاداش ندهیم.
+    public static bool AddGoldForPurchaseOnce(string purchaseToken, int amount)
+    {
+        if (string.IsNullOrEmpty(purchaseToken) || amount < 0)
+            return false;
+
+        string rewardKey = PurchaseRewardPrefix + HashPurchaseToken(purchaseToken);
+
+        if (SecurePrefs.GetBool(rewardKey, false))
+            return false;
+
+        int finalValue = (int)Math.Max(0, Math.Min((long)Gold + amount, MaxValue));
+
+        SecurePrefs.SetInt(GoldKey, finalValue);
+        SecurePrefs.SetBool(rewardKey, true);
+        SecurePrefs.Save();
+
+        if (OnGoldChanged != null)
+            OnGoldChanged(finalValue);
+
+        return true;
+    }
+
+    // توکن خام داخل نام کلید ذخیره نمی‌شود؛ فقط هش ثابت آن استفاده می‌شود.
+    private static string HashPurchaseToken(string purchaseToken)
+    {
+        using (SHA256 sha = SHA256.Create())
+        {
+            byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(purchaseToken));
+            return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+        }
     }
 
     // ذخیره‌ی مقدار نهایی سکه (بین صفر و سقف)
