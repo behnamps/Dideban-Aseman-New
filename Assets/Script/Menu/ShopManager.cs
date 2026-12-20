@@ -42,6 +42,8 @@ public class ShopManager : MonoBehaviour
     // این دو محصول دائمی هستند و نباید Consume شوند.
     [SerializeField] private string silverProductId;
     [SerializeField] private string goldProductId;
+    // شناسه قدیمی فصل اول؛ فعلاً منطق خرید آن غیرفعال است و برای حفظ داده Inspector نگه داشته شده.
+    [SerializeField] private string seasonOneProductId;
 
     [Space(5)]
     [Header("Consumable Products")]
