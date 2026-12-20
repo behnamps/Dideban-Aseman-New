@@ -1,6 +1,8 @@
-﻿using UnityEngine;
+﻿using Unity.Scripting.LifecycleManagement;
+using UnityEngine;
 using UnityEngine.UI;
 
+[NoAutoStaticsCleanup]
 public class GameManager : MonoBehaviour
 {
     #region Singleton Instance
@@ -20,9 +22,9 @@ public class GameManager : MonoBehaviour
     #endregion
 
 
-    public GameObject panel0;
+    public GameObject introPanel;
     public GameObject topPanel;
-    public GameObject panel1;
+    public GameObject mainPanel;
 
 
     private void Start()
@@ -33,9 +35,9 @@ public class GameManager : MonoBehaviour
 
         if (currentStatus == 2)
         {
-            panel0.SetActive(false);
+            introPanel.SetActive(false);
             topPanel.SetActive(true);
-            panel1.SetActive(true);
+            mainPanel.SetActive(true);
             SecurePrefs.SetInt("BackFromTheGame", 1);
             SecurePrefs.Save();
         }

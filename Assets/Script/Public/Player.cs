@@ -21,7 +21,7 @@ public class Player : MonoBehaviour
 
     [Header("Fort Health")]
     // در صورت نبودن RoundManager فقط از این مقدار به‌عنوان پشتیبان استفاده می‌شود.
-    [SerializeField] private float maxHp;
+    private float maxHp;
 
 
     [Space(10)]

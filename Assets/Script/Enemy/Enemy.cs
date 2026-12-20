@@ -152,7 +152,7 @@ public class Enemy : MonoBehaviour
         // چک کردن اینکه تمام دشمنان از بین رفتند (MissionManager وقتی صفر شد برد می‌ده)
         MissionManager.instance.OneEnemyDown();
 
-        //ShowRewardPopUp();
+        ShowRewardPopUp();
 
         if (PM.instance != null)
         {
