@@ -10,6 +10,8 @@ public static class DataManager
 {
     // نام کلیدهای ذخیره‌سازی
     private const string GoldKey = "gold";
+    private const string LegacyMenuGoldKey = "Gold";
+    private static bool legacyGoldMigrationChecked;
     private const string PurchaseRewardPrefix = "purchase_rewarded_";
     private const string ScoreKey = "score";
     private const string UpgradeLevelPrefix = "upgrade_level_";
@@ -54,7 +56,36 @@ public static class DataManager
 
     public static int Gold
     {
-        get { return SecurePrefs.GetInt(GoldKey, 0); }
+        get
+        {
+            MigrateLegacyMenuGold();
+            return SecurePrefs.GetInt(GoldKey, 0);
+        }
+    }
+
+    // موجودی قدیمی MenuGold یک بار به کیف پول اصلی منتقل و کلید قدیمی حذف می‌شود.
+    private static void MigrateLegacyMenuGold()
+    {
+        if (legacyGoldMigrationChecked)
+            return;
+
+        legacyGoldMigrationChecked = true;
+
+        if (!SecurePrefs.HasKey(LegacyMenuGoldKey))
+            return;
+
+        int currentGold = Mathf.Max(0, SecurePrefs.GetInt(GoldKey, 0));
+        int legacyGold = Mathf.Max(0, SecurePrefs.GetInt(LegacyMenuGoldKey, 0));
+        int finalGold = (int)Math.Min((long)currentGold + legacyGold, MaxValue);
+
+        SecurePrefs.SetInt(GoldKey, finalGold);
+        SecurePrefs.DeleteKey(LegacyMenuGoldKey);
+        SecurePrefs.Save();
+
+        if (OnGoldChanged != null)
+            OnGoldChanged(finalGold);
+
+        Debug.Log("DataManager: Legacy MenuGold balance migrated to the main gold wallet.");
     }
 
     // اضافه کردن سکه
