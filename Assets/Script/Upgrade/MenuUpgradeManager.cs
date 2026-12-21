@@ -7,6 +7,7 @@ using UnityEngine.UI;
 
 // مدیر واحد ارتقاها و مقادیر پایه‌ی بازی؛ روی یک GameObject مستقل در منوی اصلی قرار می‌گیرد.
 // این آبجکت بعد از ورود به مرحله باقی می‌ماند تا RoundManager از همین تنظیمات استفاده کند.
+[DefaultExecutionOrder(-1000)]
 public class MenuUpgradeManager : MonoBehaviour
 {
     public static MenuUpgradeManager Instance { get; private set; }
@@ -108,13 +109,37 @@ public class MenuUpgradeManager : MonoBehaviour
 
     private readonly List<ButtonBinding> buttonBindings = new List<ButtonBinding>();
 
-    // مدیر جدید منو جای نسخه‌ی قبلی را می‌گیرد تا ارجاع‌های UI تازه استفاده شوند.
+    // نمونه‌ی اصلی منو باید در طول مرحله زنده بماند.
+    // فقط وقتی صحنه‌ی Hub دوباره بارگذاری شد، نمونه‌ی تازه‌ی منو جایگزین قبلی می‌شود.
     private void Awake()
     {
         if (Instance != null && Instance != this)
-            Destroy(Instance.gameObject);
+        {
+            if (gameObject.scene.name == "Hub")
+            {
+                MenuUpgradeManager previousInstance = Instance;
+                Instance = this;
 
-        Instance = this;
+                if (previousInstance != null)
+                    Destroy(previousInstance.gameObject);
+            }
+            else
+            {
+                Debug.LogWarning(
+                    "Duplicate MenuUpgradeManager in scene '" +
+                    gameObject.scene.name +
+                    "' was removed. The original menu settings are preserved.",
+                    this);
+
+                Destroy(gameObject);
+                return;
+            }
+        }
+        else
+        {
+            Instance = this;
+        }
+
         DontDestroyOnLoad(gameObject);
         BindButtons();
     }
