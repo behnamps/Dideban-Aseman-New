@@ -9,7 +9,7 @@ public class PlayerLook : MonoBehaviour
     #endregion
 
     [Header("Look Settings")]
-    // حساسیت نگاه (بعداً از SecurePrefs هم خوانده می‌شود)
+    // حساسیت نگاه از SecurePrefs خوانده می‌شود.
     public float lookSensitivity = 5f;
     // هرچه بیشتر باشد حرکت دوربین نرم‌تر ولی کندتر می‌شود
     public float lookSmoothDamp = 0.1f;
