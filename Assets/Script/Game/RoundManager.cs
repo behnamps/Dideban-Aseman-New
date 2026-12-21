@@ -67,17 +67,29 @@ public class RoundManager : MonoBehaviour
         roundKills = 0;
         activePlayerProjectiles = 0;
 
+        // قبل از بررسی داده‌ها، همه‌ی سلاح‌ها را خاموش می‌کنیم.
+        // اگر اطلاعات مرحله ناقص باشد، سلاح‌های پیش‌فرض صحنه اشتباهی فعال نمی‌مانند.
+        ResetWeaponState();
+        ApplyWeaponSlots();
+
         if (levelData == null)
         {
-            Debug.LogError("RoundManager: فایل levelData خالی است.");
+            Debug.LogError(
+                "RoundManager: LevelData is not assigned in scene '" +
+                gameObject.scene.name + "'. Weapon setup was stopped.",
+                this);
             return;
         }
 
-        // تنظیمات پایه و ارتقاها فقط از مدیر منوی اصلی خوانده می‌شوند.
+        // تنظیمات پایه و ارتقاها فقط از مدیر اصلی منو خوانده می‌شوند.
         MenuUpgradeManager upgrades = MenuUpgradeManager.Instance;
         if (upgrades == null)
         {
-            Debug.LogError("RoundManager: MenuUpgradeManager پیدا نشد. بازی را از منوی اصلی اجرا کن.");
+            Debug.LogError(
+                "RoundManager: MenuUpgradeManager.Instance is null in scene '" +
+                gameObject.scene.name +
+                "'. Open the game through the Hub scene.",
+                this);
             return;
         }
 
@@ -106,6 +118,48 @@ public class RoundManager : MonoBehaviour
 
         // HP پایگاه از پروفایل مرکزی ارتقای سلامت
         baseHp = upgrades.BaseHp;
+
+        // خلاصه‌ی تنظیمات دریافت‌شده برای عیب‌یابی در Console.
+        string weaponReport = "";
+
+        for (int i = 0; i < DataManager.WeaponCount; i++)
+        {
+            if (!weaponActive[i])
+                continue;
+
+            if (weaponReport.Length > 0)
+                weaponReport += " | ";
+
+            weaponReport +=
+                "Weapon " + i +
+                ": Ammo " + startAmmo[i] +
+                ", Damage " + weaponDamage[i].ToString("0.###");
+        }
+
+        Debug.Log(
+            "RoundManager initialized level '" + levelData.title +
+            "' (scene: " + gameObject.scene.name +
+            "). Active weapons: " + weaponReport +
+            ". Ammo multiplier: " + ammoMultiplier.ToString("0.###") +
+            ", Damage multiplier: " + damageMultiplier.ToString("0.###") +
+            ", Fort HP: " + baseHp + ".",
+            this);
+    }
+
+    // صفر کردن وضعیت قبلی پیش از شروع دور جدید یا هنگام خطای تنظیمات.
+    private void ResetWeaponState()
+    {
+        for (int i = 0; i < DataManager.WeaponCount; i++)
+        {
+            weaponActive[i] = false;
+            startAmmo[i] = 0;
+            remainingAmmo[i] = 0;
+            weaponDamage[i] = 0f;
+        }
+
+        damageMultiplier = 1f;
+        baseHp = 100;
+        firstWeapon = 0;
     }
 
     private void PickWeapons(int count)
