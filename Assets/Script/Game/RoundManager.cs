@@ -67,11 +67,8 @@ public class RoundManager : MonoBehaviour
         roundKills = 0;
         activePlayerProjectiles = 0;
 
-        // قبل از بررسی داده‌ها، همه‌ی سلاح‌ها را خاموش می‌کنیم.
-        // اگر اطلاعات مرحله ناقص باشد، سلاح‌های پیش‌فرض صحنه اشتباهی فعال نمی‌مانند.
-        ResetWeaponState();
-        ApplyWeaponSlots();
-
+        // ابتدا وجود تنظیمات مرحله و مدیر ارتقا را بررسی می‌کنیم.
+        // تا قبل از معتبر شدن هر دو، وضعیت نمایشی سلاح‌های صحنه را تغییر نمی‌دهیم.
         if (levelData == null)
         {
             Debug.LogError(
@@ -92,6 +89,9 @@ public class RoundManager : MonoBehaviour
                 this);
             return;
         }
+
+        // حالا که ورودی‌های ضروری معتبرند، وضعیت دور را از ابتدا می‌سازیم.
+        ResetWeaponState();
 
         PickWeapons(levelData.randomWeaponCount);
         ApplyWeaponSlots();
