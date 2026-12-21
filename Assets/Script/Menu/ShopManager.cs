@@ -13,7 +13,7 @@ public class ConsumableShopProduct
 
     [Header("Reward")]
     [Min(0)]
-    [Tooltip("مقدار گلدی که پس از خرید موفق به بازیکن داده می‌شود")]
+    [Tooltip("مقدار طلایی که پس از خرید موفق به بازیکن داده می‌شود")]
     public int goldReward;
 
     [Header("Button")]
@@ -24,30 +24,27 @@ public class ConsumableShopProduct
 public class ShopManager : MonoBehaviour
 {
     [Header("UI Panels")]
-    // پنل پدر: همیشه اول این فعال می‌شه، بعد یکی از زیرشاخه‌هاش
     [SerializeField] private GameObject dialogPanel;
     [SerializeField] private GameObject connectionErrorPanel;
-    [SerializeField] private GameObject lodingPanel;
-    // پنل تشکر از حمایت بازیکن
+    [SerializeField] private GameObject loadingPanel;
     [SerializeField] private GameObject thankYouPanel;
 
     [Header("Four Consumable Products")]
-    [Tooltip("چهار محصول مصرف‌شدنی؛ برای هر محصول شناسه بازار، مقدار طلا و دکمه را در Inspector تنظیم کن.")]
+    [Tooltip("برای هر یک از چهار محصول، شناسه بازار، مقدار طلا و دکمه را در Inspector تنظیم کن.")]
     [SerializeField] private List<ConsumableShopProduct> consumableProducts =
         new List<ConsumableShopProduct>();
 
-    [SerializeField] private PurchaseManager _purchaseManager;
+    [SerializeField] private PurchaseManager purchaseManager;
 
-    // فقط یک خرید هم‌زمان مجاز است.
-    private bool _isBuying;
+    // فقط یک خرید یا بازیابی خرید در هر لحظه مجاز است.
+    private bool isBuying;
 
-    // آخرین خرید مصرف‌شدنی که پاداشش ثبت شده یا باید پس از راه‌اندازی بازیابی شود.
+    // توکن خرید قبل از ثبت پاداش و Consume ذخیره می‌شود تا پس از بسته‌شدن ناگهانی بازی بازیابی شود.
     private const string PendingConsumeTokenKey = "shop_pending_consume_token";
     private const string PendingConsumeProductKey = "shop_pending_consume_product";
 
     private void Awake()
     {
-        // دکمه هر محصول مصرف‌شدنی از روی لیست Inspector وصل می‌شود.
         if (consumableProducts != null)
         {
             foreach (ConsumableShopProduct product in consumableProducts)
@@ -65,28 +62,31 @@ public class ShopManager : MonoBehaviour
         if (consumableProducts == null || consumableProducts.Count != 4)
             Debug.LogWarning("ShopManager: باید دقیقاً چهار محصول مصرف‌شدنی در Inspector تنظیم شود.", this);
 
-        // اول بازی همه چیز بسته باشه
         CloseDialog();
     }
 
     // خریدهای مصرف‌شدنی جامانده در شروع بازی هم بازیابی می‌شوند.
     private async void Start()
     {
-        if (_purchaseManager == null)
+        if (purchaseManager == null)
         {
             Debug.LogError("ShopManager: PurchaseManager در Inspector تنظیم نشده است.", this);
             return;
         }
 
-        _isBuying = true;
+        isBuying = true;
 
         try
         {
-            if (!await _purchaseManager.Init())
+            if (!await purchaseManager.Init())
                 return;
 
             if (!await RecoverPendingConsumables())
-                Debug.LogWarning("ShopManager: بعضی خریدهای مصرف‌شدنی هنوز در انتظار Consume هستند.", this);
+            {
+                Debug.LogWarning(
+                    "ShopManager: بعضی خریدهای مصرف‌شدنی هنوز در انتظار Consume هستند.",
+                    this);
+            }
         }
         catch (System.Exception e)
         {
@@ -94,133 +94,34 @@ public class ShopManager : MonoBehaviour
         }
         finally
         {
-            _isBuying = false;
+            isBuying = false;
         }
     }
 
     // ------------------------------------------------------------
-    // خریدهای مصرف‌شدنی (Consumable)
+    // خرید یک محصول مصرف‌شدنی
     // ------------------------------------------------------------
 
-        if (_isBuying)
-            return;
-
-        _isBuying = true;
-        LoadingPanel(true);
-
-        if (SilverBuyButton != null)
-            SilverBuyButton.interactable = false;
-
-        try
-        {
-            var isSuccess = await _purchaseManager.Init();
-
-            if (!isSuccess)
-            {
-                ErrorPanel(true);
-                return;
-            }
-
-            var purchase = await _purchaseManager.Purchase(silverProductId);
-
-            if (purchase.status == Status.Success && purchase.data != null)
-            {
-                // خرید دائمی است؛ عمداً Consume نمی‌شود.
-                ThanksPanel(true);
-            }
-            else
-            {
-                // بررسی خرید قبلی و بازیابی مالکیت
-                var token = await _purchaseManager.RecoverPurchase(silverProductId);
-
-                if (!string.IsNullOrEmpty(token))
-                    ThanksPanel(true);
-                else
-                    CloseDialog();
-            }
-        }
-        catch (System.Exception e)
-        {
-            Debug.LogException(e);
-            ErrorPanel(true);
-        }
-        finally
-        {
-            _isBuying = false;
-
-            if (SilverBuyButton != null)
-                SilverBuyButton.interactable = true;
-        }
-    }
-
-    // بسته حمایتی گلد: خرید دائمی و فقط یک‌بار
-    public async void BuyGoldPack()
-    {
-        if (_isBuying)
-            return;
-
-        _isBuying = true;
-        LoadingPanel(true);
-
-        if (GoldBuyButton != null)
-            GoldBuyButton.interactable = false;
-
-        try
-        {
-            var isSuccess = await _purchaseManager.Init();
-
-            if (!isSuccess)
-            {
-                ErrorPanel(true);
-                return;
-            }
-
-            var purchase = await _purchaseManager.Purchase(goldProductId);
-
-            if (purchase.status == Status.Success && purchase.data != null)
-            {
-                // خرید دائمی است؛ عمداً Consume نمی‌شود.
-                ThanksPanel(true);
-            }
-            else
-            {
-                // بررسی خرید قبلی و بازیابی مالکیت
-                var token = await _purchaseManager.RecoverPurchase(goldProductId);
-
-                if (!string.IsNullOrEmpty(token))
-                    ThanksPanel(true);
-                else
-                    CloseDialog();
-            }
-        }
-        catch (System.Exception e)
-        {
-            Debug.LogException(e);
-            ErrorPanel(true);
-        }
-        finally
-        {
-            _isBuying = false;
-
-            if (GoldBuyButton != null)
-                GoldBuyButton.interactable = true;
-        }
-    }
-
-    // ------------------------------------------------------------
     private async void BuyConsumable(ConsumableShopProduct product)
     {
-        if (_isBuying || product == null)
+        if (isBuying || product == null)
             return;
 
-        if (string.IsNullOrEmpty(product.productId) || product.goldReward < 0)
+        if (string.IsNullOrWhiteSpace(product.productId) || product.goldReward < 0)
         {
-            Debug.LogWarning("ShopManager: تنظیمات محصول مصرف‌شدنی معتبر نیست.");
+            Debug.LogWarning("ShopManager: تنظیمات محصول مصرف‌شدنی معتبر نیست.", this);
             ErrorPanel(true);
             return;
         }
 
-        _isBuying = true;
+        if (purchaseManager == null)
+        {
+            Debug.LogError("ShopManager: PurchaseManager تنظیم نشده است.", this);
+            ErrorPanel(true);
+            return;
+        }
+
+        isBuying = true;
         LoadingPanel(true);
 
         if (product.buyButton != null)
@@ -228,22 +129,21 @@ public class ShopManager : MonoBehaviour
 
         try
         {
-            if (_purchaseManager == null || !await _purchaseManager.Init())
+            if (!await purchaseManager.Init())
             {
                 ErrorPanel(true);
                 return;
             }
 
-            // ابتدا خریدهای قبلی که هنوز Consume نشده‌اند بازیابی می‌شوند.
-            // تا وقتی خرید قبلی تعیین‌تکلیف نشده، خرید دیگری آغاز نمی‌کنیم.
+            // پیش از خرید جدید، خریدهای مصرف‌نشده قبلی تعیین‌تکلیف می‌شوند.
             if (!await RecoverPendingConsumables())
             {
-                Debug.LogWarning("ShopManager: خرید مصرف‌شدنی قبلی هنوز در انتظار Consume است.");
+                Debug.LogWarning("ShopManager: خرید قبلی هنوز در انتظار Consume است.", this);
                 ErrorPanel(true);
                 return;
             }
 
-            var purchase = await _purchaseManager.Purchase(product.productId);
+            var purchase = await purchaseManager.Purchase(product.productId);
             string token = "";
 
             if (purchase.status == Status.Success &&
@@ -253,58 +153,62 @@ public class ShopManager : MonoBehaviour
                 token = purchase.data.purchaseToken;
             }
 
-            // اگر نتیجه خرید به بازی برنگشت، فهرست خریدهای ثبت‌شده بازار را بررسی می‌کنیم.
+            // اگر پاسخ خرید توکن نداشت، خریدهای ثبت‌شده در بازار را بررسی می‌کنیم.
             if (string.IsNullOrEmpty(token))
-                token = await _purchaseManager.RecoverPurchase(product.productId);
+                token = await purchaseManager.RecoverPurchase(product.productId);
 
             if (string.IsNullOrEmpty(token))
             {
-                // بازیکن احتمالاً خرید را لغو کرده یا خریدی ثبت نشده است.
+                // خرید لغو شده یا بازار هنوز خرید موفقی ثبت نکرده است.
                 CloseDialog();
                 return;
             }
 
             bool consumed = await ProcessConsumablePurchase(product, token);
 
-            // حتی اگر Consume موقتاً شکست بخورد، گلد فقط یک بار ثبت شده
-            // و توکن برای تلاش مجدد ذخیره می‌ماند.
+            // پاداش ثبت شده است؛ اگر Consume موقتاً شکست خورده باشد، توکن برای بازیابی می‌ماند.
             if (!consumed)
-                Debug.LogWarning("ShopManager: پاداش ثبت شد؛ Consume در تلاش بعدی دوباره انجام می‌شود.");
+                Debug.LogWarning("ShopManager: طلا ثبت شد؛ Consume در شروع بعدی بازی دوباره تلاش می‌شود.", this);
 
             ThanksPanel(true);
         }
         catch (System.Exception e)
         {
-            Debug.LogException(e);
+            Debug.LogException(e, this);
             ErrorPanel(true);
         }
         finally
         {
-            _isBuying = false;
+            isBuying = false;
 
             if (product.buyButton != null)
                 product.buyButton.interactable = true;
         }
     }
 
-    // بازیابی همه خریدهای مصرف‌شدنی جامانده.
+    // ------------------------------------------------------------
+    // بازیابی خریدهای مصرف‌نشده
+    // ------------------------------------------------------------
+
     private async Task<bool> RecoverPendingConsumables()
     {
         string pendingToken = SecurePrefs.GetString(PendingConsumeTokenKey, "");
         string pendingProductId = SecurePrefs.GetString(PendingConsumeProductKey, "");
 
-        // اول توکنی را بررسی می‌کنیم که قبل از بسته‌شدن بازی ذخیره شده بود.
+        // ابتدا توکنی را بررسی می‌کنیم که پیش از بسته‌شدن قبلی بازی ذخیره شده بود.
         if (!string.IsNullOrEmpty(pendingToken))
         {
             ConsumableShopProduct pendingProduct = FindConsumableProduct(pendingProductId);
 
             if (pendingProduct == null)
             {
-                Debug.LogError("ShopManager: محصول خرید قبلی در لیست Consumable Products پیدا نشد: " + pendingProductId);
+                Debug.LogError(
+                    "ShopManager: محصول خرید قبلی در لیست چهار محصول پیدا نشد: " + pendingProductId,
+                    this);
                 return false;
             }
 
-            bool? isPending = await _purchaseManager.IsPurchasePending(
+            bool? isPending = await purchaseManager.IsPurchasePending(
                 pendingProductId,
                 pendingToken
             );
@@ -312,10 +216,10 @@ public class ShopManager : MonoBehaviour
             if (!isPending.HasValue)
                 return false;
 
-            // اگر توکن دیگر در فهرست بازار نیست، یعنی Consume قبلاً انجام شده؛
-            // احتمال بسته‌شدن بازی قبل از پاک‌کردن وضعیت محلی وجود دارد.
             if (!isPending.Value)
             {
+                // اگر بازار دیگر این توکن را pending نمی‌داند، Consume انجام شده است.
+                // پاداش پیش از درخواست Consume ثبت شده بود.
                 ClearPendingConsume(pendingToken);
             }
             else
@@ -325,11 +229,11 @@ public class ShopManager : MonoBehaviour
                     pendingProduct.goldReward
                 );
 
-                var consumeResult = await _purchaseManager.Consume(pendingToken);
+                var consumeResult = await purchaseManager.Consume(pendingToken);
 
                 if (consumeResult.status != Status.Success)
                 {
-                    bool? stillPending = await _purchaseManager.IsPurchasePending(
+                    bool? stillPending = await purchaseManager.IsPurchasePending(
                         pendingProductId,
                         pendingToken
                     );
@@ -342,19 +246,19 @@ public class ShopManager : MonoBehaviour
             }
         }
 
-        // خریدهایی را هم پیدا می‌کنیم که ممکن است بازی قبل از ذخیره توکن بسته شده باشد.
+        // خریدهایی را هم پیدا می‌کنیم که بازی پیش از ذخیره توکن بسته شده باشد.
         if (consumableProducts == null)
             return true;
 
         foreach (ConsumableShopProduct product in consumableProducts)
         {
-            if (product == null || string.IsNullOrEmpty(product.productId))
+            if (product == null || string.IsNullOrWhiteSpace(product.productId))
                 continue;
 
             // در حالت عادی فقط یک خرید باز می‌ماند؛ سقف برای جلوگیری از حلقه بی‌نهایت است.
             for (int attempt = 0; attempt < 10; attempt++)
             {
-                string recoveredToken = await _purchaseManager.RecoverPurchase(product.productId);
+                string recoveredToken = await purchaseManager.RecoverPurchase(product.productId);
 
                 if (string.IsNullOrEmpty(recoveredToken))
                     break;
@@ -379,18 +283,18 @@ public class ShopManager : MonoBehaviour
 
         SavePendingConsume(token, product.productId);
 
-        // DataManager با ثبت توکن تضمین می‌کند یک خرید دوبار گلد ندهد.
+        // DataManager تضمین می‌کند یک توکن خرید دوبار طلا دریافت نکند.
         bool rewardAdded = DataManager.AddGoldForPurchaseOnce(
             token,
             product.goldReward
         );
 
         if (rewardAdded)
-            Debug.Log("ShopManager: Consumable reward added: " + product.goldReward);
+            Debug.Log("ShopManager: Gold reward added: " + product.goldReward);
         else
             Debug.Log("ShopManager: Reward already recorded for this purchase token.");
 
-        var consumeResult = await _purchaseManager.Consume(token);
+        var consumeResult = await purchaseManager.Consume(token);
 
         if (consumeResult.status == Status.Success)
         {
@@ -398,10 +302,10 @@ public class ShopManager : MonoBehaviour
             return true;
         }
 
-        Debug.LogWarning("ShopManager: Consume failed: " + consumeResult.message);
+        Debug.LogWarning("ShopManager: Consume failed: " + consumeResult.message, this);
 
         // ممکن است درخواست Consume در بازار موفق شده باشد ولی پاسخ آن به بازی نرسیده باشد.
-        bool? stillPending = await _purchaseManager.IsPurchasePending(
+        bool? stillPending = await purchaseManager.IsPurchasePending(
             product.productId,
             token
         );
@@ -412,7 +316,7 @@ public class ShopManager : MonoBehaviour
             return true;
         }
 
-        // توکن در SecurePrefs می‌ماند تا در خرید بعدی دوباره تلاش شود.
+        // توکن در SecurePrefs می‌ماند تا در شروع بعدی بازی یا خرید بعدی دوباره تلاش شود.
         return false;
     }
 
@@ -453,7 +357,6 @@ public class ShopManager : MonoBehaviour
     // مدیریت پنل‌ها
     // ------------------------------------------------------------
 
-    // دکمه‌های بازگشت (همه به‌جز لودینگ) رو توی اینسپکتور به این تابع وصل کن
     public void CloseDialog()
     {
         HideAllPanels();
@@ -462,16 +365,13 @@ public class ShopManager : MonoBehaviour
             dialogPanel.SetActive(false);
     }
 
-    // همه زیرشاخه‌ها رو خاموش می‌کنه (خود دیالوگ پدر دست نمی‌خوره)
     private void HideAllPanels()
     {
-        if (lodingPanel != null) lodingPanel.SetActive(false);
+        if (loadingPanel != null) loadingPanel.SetActive(false);
         if (thankYouPanel != null) thankYouPanel.SetActive(false);
         if (connectionErrorPanel != null) connectionErrorPanel.SetActive(false);
     }
 
-    // true: اول بقیه رو خاموش کن، بعد دیالوگ و فقط همین پنل رو روشن کن
-    // false: کل دیالوگ بسته می‌شه
     private void ErrorPanel(bool status)
     {
         HideAllPanels();
@@ -485,7 +385,7 @@ public class ShopManager : MonoBehaviour
         HideAllPanels();
 
         if (dialogPanel != null) dialogPanel.SetActive(status);
-        if (lodingPanel != null) lodingPanel.SetActive(status);
+        if (loadingPanel != null) loadingPanel.SetActive(status);
     }
 
     private void ThanksPanel(bool status)
@@ -495,5 +395,4 @@ public class ShopManager : MonoBehaviour
         if (dialogPanel != null) dialogPanel.SetActive(status);
         if (thankYouPanel != null) thankYouPanel.SetActive(status);
     }
-
 }
