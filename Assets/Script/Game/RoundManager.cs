@@ -10,11 +10,15 @@ public class WeaponSlot
     public GameObject[] uiObjects;      // هر چند آبجکت UI که مال همین سلاح است (دکمه، مارکرها و...)
 }
 
-// مدیر دور بازی؛ روی یک آبجکت در هر صحنه‌ی بازی قرار می‌گیرد
-// مقادیر پایه و تنظیمات دائمی ارتقاها را از MenuUpgradeManager می‌گیرد.
+// مدیر دور بازی؛ تنظیمات نهایی شروع مرحله را فقط از SecurePrefs می‌خواند.
 public class RoundManager : MonoBehaviour
 {
     public static RoundManager Instance { get; private set; }
+
+    // این کلیدها با کلیدهای ذخیره‌شده در MenuUpgradeManager یکسان هستند.
+    private const string RoundAmmoKeyPrefix = "round_ammo_";
+    private const string RoundDamageKeyPrefix = "round_damage_";
+    private const string RoundBaseHpKey = "round_base_hp";
 
     [Header("فایل مرحله‌ی همین صحنه")]
     public LevelData levelData;
@@ -32,7 +36,6 @@ public class RoundManager : MonoBehaviour
     private float[] weaponDamage = new float[DataManager.WeaponCount];
     private int activePlayerProjectiles;
     private int firstWeapon = 0;
-    private float damageMultiplier = 1f;
     private int baseHp = 100;
 
     // سکه و کشته‌های جمع‌شده‌ی این دور که هنوز ذخیره نشده‌اند
@@ -67,8 +70,6 @@ public class RoundManager : MonoBehaviour
         roundKills = 0;
         activePlayerProjectiles = 0;
 
-        // ابتدا وجود تنظیمات مرحله و مدیر ارتقا را بررسی می‌کنیم.
-        // تا قبل از معتبر شدن هر دو، وضعیت نمایشی سلاح‌های صحنه را تغییر نمی‌دهیم.
         if (levelData == null)
         {
             Debug.LogError(
@@ -78,46 +79,15 @@ public class RoundManager : MonoBehaviour
             return;
         }
 
-        // تنظیمات پایه و ارتقاها فقط از مدیر اصلی منو خوانده می‌شوند.
-        MenuUpgradeManager upgrades = MenuUpgradeManager.Instance;
-        if (upgrades == null)
-        {
-            Debug.LogError(
-                "RoundManager: MenuUpgradeManager.Instance is null in scene '" +
-                gameObject.scene.name +
-                "'. Open the game through the Hub scene.",
-                this);
-            return;
-        }
-
-        // حالا که ورودی‌های ضروری معتبرند، وضعیت دور را از ابتدا می‌سازیم.
+        // ابتدا وضعیت دور و سلاح‌های تصادفی مشخص می‌شود.
         ResetWeaponState();
-
         PickWeapons(levelData.randomWeaponCount);
+
+        // تمام مقادیر ذخیره‌شده پیش از تغییر وضعیت نمایشی سلاح‌ها بررسی و خوانده می‌شوند.
+        if (!LoadRoundSettings())
+            return;
+
         ApplyWeaponSlots();
-
-        float ammoMultiplier = upgrades.AmmoMultiplier;
-        damageMultiplier = upgrades.DamageMultiplier;
-
-        for (int i = 0; i < DataManager.WeaponCount; i++)
-        {
-            // مهمات پایه‌ی هر سلاح × ضریب ارتقای مهمات
-            if (weaponActive[i])
-                startAmmo[i] = Mathf.Max(0, Mathf.RoundToInt(upgrades.GetBaseAmmo(i) * ammoMultiplier));
-            else
-                startAmmo[i] = 0;
-
-            remainingAmmo[i] = startAmmo[i];
-
-            // دمیج نهایی هر سلاح از مقدار پایه‌ی مرکزی و ضریب ارتقا محاسبه می‌شود.
-            weaponDamage[i] = upgrades.GetBaseDamage(i) * damageMultiplier;
-
-            if (weaponActive[i] && weaponDamage[i] <= 0f)
-                Debug.LogWarning("MenuUpgradeManager: دمیج پایه‌ی سلاح شماره‌ی " + i + " تعریف نشده است.");
-        }
-
-        // HP پایگاه از پروفایل مرکزی ارتقای سلامت
-        baseHp = upgrades.BaseHp;
 
         // خلاصه‌ی تنظیمات دریافت‌شده برای عیب‌یابی در Console.
         string weaponReport = "";
@@ -140,10 +110,46 @@ public class RoundManager : MonoBehaviour
             "RoundManager initialized level '" + levelData.title +
             "' (scene: " + gameObject.scene.name +
             "). Active weapons: " + weaponReport +
-            ". Ammo multiplier: " + ammoMultiplier.ToString("0.###") +
-            ", Damage multiplier: " + damageMultiplier.ToString("0.###") +
-            ", Fort HP: " + baseHp + ".",
+            ". Fort HP: " + baseHp + ".",
             this);
+    }
+
+    // مقادیر نهایی هر سلاح و HP پایگاه فقط یک بار در شروع مرحله خوانده می‌شوند.
+    private bool LoadRoundSettings()
+    {
+        bool hasAllSettings = SecurePrefs.HasKey(RoundBaseHpKey);
+
+        for (int i = 0; i < DataManager.WeaponCount; i++)
+        {
+            if (!SecurePrefs.HasKey(RoundAmmoKeyPrefix + i) ||
+                !SecurePrefs.HasKey(RoundDamageKeyPrefix + i))
+            {
+                hasAllSettings = false;
+            }
+        }
+
+        if (!hasAllSettings)
+        {
+            Debug.LogError(
+                "RoundManager: Round settings are missing in SecurePrefs. " +
+                "Open the Hub scene once so MenuUpgradeManager can initialize them.",
+                this);
+            return false;
+        }
+
+        for (int i = 0; i < DataManager.WeaponCount; i++)
+        {
+            int savedAmmo = Mathf.Max(0, SecurePrefs.GetInt(RoundAmmoKeyPrefix + i, 0));
+            startAmmo[i] = weaponActive[i] ? savedAmmo : 0;
+            remainingAmmo[i] = startAmmo[i];
+            weaponDamage[i] = Mathf.Max(0f, SecurePrefs.GetFloat(RoundDamageKeyPrefix + i, 0f));
+
+            if (weaponActive[i] && weaponDamage[i] <= 0f)
+                Debug.LogWarning("RoundManager: دمیج ذخیره‌شده‌ی سلاح شماره‌ی " + i + " صفر یا تعریف‌نشده است.", this);
+        }
+
+        baseHp = Mathf.Max(1, SecurePrefs.GetInt(RoundBaseHpKey, 100));
+        return true;
     }
 
     // صفر کردن وضعیت قبلی پیش از شروع دور جدید یا هنگام خطای تنظیمات.
@@ -157,7 +163,6 @@ public class RoundManager : MonoBehaviour
             weaponDamage[i] = 0f;
         }
 
-        damageMultiplier = 1f;
         baseHp = 100;
         firstWeapon = 0;
     }
@@ -217,7 +222,7 @@ public class RoundManager : MonoBehaviour
         return weaponActive[weaponId];
     }
 
-    // مهمات شروع این سلاح (با ضریب ارتقا)
+    // مهمات شروع این سلاح (مقدار نهایی خوانده‌شده از SecurePrefs)
     public int GetStartAmmo(int weaponId)
     {
         if (weaponId < 0 || weaponId >= DataManager.WeaponCount) return 0;
@@ -290,16 +295,11 @@ public class RoundManager : MonoBehaviour
         MissionManager.instance.FinishMission(false, true);
     }
 
-    // دمیج نهایی یک سلاح؛ مقدار پایه و ارتقا هر دو از MenuUpgradeManager می‌آیند.
+    // دمیج نهایی هر سلاح از مقدار ذخیره‌شده در ابتدای مرحله خوانده شده است.
     public float GetDamage(int weaponId)
     {
         if (weaponId < 0 || weaponId >= DataManager.WeaponCount) return 0f;
         return weaponDamage[weaponId];
-    }
-
-    public float DamageMultiplier
-    {
-        get { return damageMultiplier; }
     }
 
     public int BaseHp
