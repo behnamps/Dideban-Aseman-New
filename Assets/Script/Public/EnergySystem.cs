@@ -229,7 +229,7 @@ public class EnergySystem : MonoBehaviour
         }
 
 
-        if (!MenuGold.instance.SpendGold(paymentFee))
+        if (!DataManager.TrySpendGold(paymentFee))
         {
             energyMasterPanel.SetActive(true);
             lowEnergy.SetActive(false);
