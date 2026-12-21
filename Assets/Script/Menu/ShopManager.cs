@@ -26,7 +26,7 @@ public class ShopManager : MonoBehaviour
     [Header("UI Panels")]
     [SerializeField] private GameObject dialogPanel;
     [SerializeField] private GameObject connectionErrorPanel;
-    [SerializeField] private GameObject loadingPanel;
+    [SerializeField] private GameObject lodingPanel;
     [SerializeField] private GameObject thankYouPanel;
 
     [Header("Four Consumable Products")]
@@ -34,7 +34,7 @@ public class ShopManager : MonoBehaviour
     [SerializeField] private List<ConsumableShopProduct> consumableProducts =
         new List<ConsumableShopProduct>();
 
-    [SerializeField] private PurchaseManager purchaseManager;
+    [SerializeField] private PurchaseManager __purchaseManager;
 
     // فقط یک خرید یا بازیابی خرید در هر لحظه مجاز است.
     private bool isBuying;
@@ -68,7 +68,7 @@ public class ShopManager : MonoBehaviour
     // خریدهای مصرف‌شدنی جامانده در شروع بازی هم بازیابی می‌شوند.
     private async void Start()
     {
-        if (purchaseManager == null)
+        if (_purchaseManager == null)
         {
             Debug.LogError("ShopManager: PurchaseManager در Inspector تنظیم نشده است.", this);
             return;
@@ -78,7 +78,7 @@ public class ShopManager : MonoBehaviour
 
         try
         {
-            if (!await purchaseManager.Init())
+            if (!await _purchaseManager.Init())
                 return;
 
             if (!await RecoverPendingConsumables())
@@ -114,7 +114,7 @@ public class ShopManager : MonoBehaviour
             return;
         }
 
-        if (purchaseManager == null)
+        if (_purchaseManager == null)
         {
             Debug.LogError("ShopManager: PurchaseManager تنظیم نشده است.", this);
             ErrorPanel(true);
@@ -129,7 +129,7 @@ public class ShopManager : MonoBehaviour
 
         try
         {
-            if (!await purchaseManager.Init())
+            if (!await _purchaseManager.Init())
             {
                 ErrorPanel(true);
                 return;
@@ -143,7 +143,7 @@ public class ShopManager : MonoBehaviour
                 return;
             }
 
-            var purchase = await purchaseManager.Purchase(product.productId);
+            var purchase = await _purchaseManager.Purchase(product.productId);
             string token = "";
 
             if (purchase.status == Status.Success &&
@@ -155,7 +155,7 @@ public class ShopManager : MonoBehaviour
 
             // اگر پاسخ خرید توکن نداشت، خریدهای ثبت‌شده در بازار را بررسی می‌کنیم.
             if (string.IsNullOrEmpty(token))
-                token = await purchaseManager.RecoverPurchase(product.productId);
+                token = await _purchaseManager.RecoverPurchase(product.productId);
 
             if (string.IsNullOrEmpty(token))
             {
@@ -208,7 +208,7 @@ public class ShopManager : MonoBehaviour
                 return false;
             }
 
-            bool? isPending = await purchaseManager.IsPurchasePending(
+            bool? isPending = await _purchaseManager.IsPurchasePending(
                 pendingProductId,
                 pendingToken
             );
@@ -229,11 +229,11 @@ public class ShopManager : MonoBehaviour
                     pendingProduct.goldReward
                 );
 
-                var consumeResult = await purchaseManager.Consume(pendingToken);
+                var consumeResult = await _purchaseManager.Consume(pendingToken);
 
                 if (consumeResult.status != Status.Success)
                 {
-                    bool? stillPending = await purchaseManager.IsPurchasePending(
+                    bool? stillPending = await _purchaseManager.IsPurchasePending(
                         pendingProductId,
                         pendingToken
                     );
@@ -258,7 +258,7 @@ public class ShopManager : MonoBehaviour
             // در حالت عادی فقط یک خرید باز می‌ماند؛ سقف برای جلوگیری از حلقه بی‌نهایت است.
             for (int attempt = 0; attempt < 10; attempt++)
             {
-                string recoveredToken = await purchaseManager.RecoverPurchase(product.productId);
+                string recoveredToken = await _purchaseManager.RecoverPurchase(product.productId);
 
                 if (string.IsNullOrEmpty(recoveredToken))
                     break;
@@ -294,7 +294,7 @@ public class ShopManager : MonoBehaviour
         else
             Debug.Log("ShopManager: Reward already recorded for this purchase token.");
 
-        var consumeResult = await purchaseManager.Consume(token);
+        var consumeResult = await _purchaseManager.Consume(token);
 
         if (consumeResult.status == Status.Success)
         {
@@ -305,7 +305,7 @@ public class ShopManager : MonoBehaviour
         Debug.LogWarning("ShopManager: Consume failed: " + consumeResult.message, this);
 
         // ممکن است درخواست Consume در بازار موفق شده باشد ولی پاسخ آن به بازی نرسیده باشد.
-        bool? stillPending = await purchaseManager.IsPurchasePending(
+        bool? stillPending = await _purchaseManager.IsPurchasePending(
             product.productId,
             token
         );
@@ -367,7 +367,7 @@ public class ShopManager : MonoBehaviour
 
     private void HideAllPanels()
     {
-        if (loadingPanel != null) loadingPanel.SetActive(false);
+        if (lodingPanel != null) lodingPanel.SetActive(false);
         if (thankYouPanel != null) thankYouPanel.SetActive(false);
         if (connectionErrorPanel != null) connectionErrorPanel.SetActive(false);
     }
@@ -385,7 +385,7 @@ public class ShopManager : MonoBehaviour
         HideAllPanels();
 
         if (dialogPanel != null) dialogPanel.SetActive(status);
-        if (loadingPanel != null) loadingPanel.SetActive(status);
+        if (lodingPanel != null) lodingPanel.SetActive(status);
     }
 
     private void ThanksPanel(bool status)
