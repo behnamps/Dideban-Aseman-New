@@ -25,7 +25,7 @@ public static class DataManager
     private const string StoryPurchasedPrefix = "story_purchased_";
 
     // تعداد سلاح‌های بازی (شماره‌ها از 0 تا 3)
-    // تیربار 0، راکت 1، رهگیر 2، توپ 40 میلی‌متری 3
+    // اتوکنون 0، هوی‌کنون 1، راکت لانچر 2، هومینگ میسل 3 (مطابق RoundManager)
     public const int WeaponCount = 4;
 
     // شناسه‌ی ارتقاها (ثابت بمانند و بعد از انتشار تغییر نکنند)
