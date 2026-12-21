@@ -19,7 +19,6 @@ public class GoldManager : MonoBehaviour {
 
     #endregion
 
-    int allMyGold;
     public int missionGoldRiward;
     public int totalEnemyReward;
     int total;
@@ -69,9 +68,11 @@ public class GoldManager : MonoBehaviour {
     //ذخیره جایزه کلی مرحله
     public void SetGold()
     {
-        var loadGold = SecurePrefs.GetInt("gold");
-        loadGold += total;
-        SecurePrefs.SetInt("gold", loadGold);
+        if (total <= 0)
+            return;
+
+        DataManager.AddGold(total);
+        total = 0;
     }
 
 
