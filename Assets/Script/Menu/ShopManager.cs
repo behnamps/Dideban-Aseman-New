@@ -34,7 +34,7 @@ public class ShopManager : MonoBehaviour
     [SerializeField] private List<ConsumableShopProduct> consumableProducts =
         new List<ConsumableShopProduct>();
 
-    [SerializeField] private PurchaseManager __purchaseManager;
+    [SerializeField] private PurchaseManager _purchaseManager;
 
     // فقط یک خرید یا بازیابی خرید در هر لحظه مجاز است.
     private bool isBuying;
