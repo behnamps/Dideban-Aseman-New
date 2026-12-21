@@ -15,6 +15,14 @@ public class MenuUpgradeManagerEditor : Editor
         "Homing Missile"
     };
 
+    // Soft accent colors: distinct sections without overwhelming the Inspector.
+    private static readonly Color DamageAccent = new Color(0.25f, 0.53f, 0.82f);
+    private static readonly Color AmmoAccent = new Color(0.27f, 0.64f, 0.43f);
+    private static readonly Color HealthAccent = new Color(0.82f, 0.55f, 0.22f);
+    private static readonly Color BaseStatsAccent = new Color(0.48f, 0.57f, 0.68f);
+    private static readonly Color CardsAccent = new Color(0.59f, 0.43f, 0.75f);
+    private static readonly Color PreviewAccent = new Color(0.20f, 0.62f, 0.68f);
+
     private const int MaxPreviewLevel = 200;
 
     private SerializedProperty damageUpgrade;
@@ -61,17 +69,20 @@ public class MenuUpgradeManagerEditor : Editor
         DrawUpgradeProfile(
             damageUpgrade,
             "01  |  DAMAGE UPGRADE",
-            "Damage multiplier = Base Value + (Value Per Level x Level)");
+            "Damage multiplier = Base Value + (Value Per Level x Level)",
+            DamageAccent);
 
         DrawUpgradeProfile(
             ammoUpgrade,
             "02  |  AMMO UPGRADE",
-            "Ammo multiplier = Base Value + (Value Per Level x Level)");
+            "Ammo multiplier = Base Value + (Value Per Level x Level)",
+            AmmoAccent);
 
         DrawUpgradeProfile(
             healthUpgrade,
             "03  |  BASE HEALTH UPGRADE",
-            "Fort HP = RoundToInt(Base Value + Value Per Level x Level)");
+            "Fort HP = RoundToInt(Base Value + Value Per Level x Level)",
+            HealthAccent);
 
         DrawWeaponBaseStats();
         DrawUpgradeCards();
@@ -109,7 +120,7 @@ public class MenuUpgradeManagerEditor : Editor
         EditorGUILayout.Space(4);
     }
 
-    private void DrawUpgradeProfile(SerializedProperty profile, string title, string formula)
+    private void DrawUpgradeProfile(SerializedProperty profile, string title, string formula, Color accent)
     {
         if (profile == null)
         {
@@ -118,7 +129,7 @@ public class MenuUpgradeManagerEditor : Editor
         }
 
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField(title, sectionTitleStyle);
+        DrawAccentHeader(title, accent);
         EditorGUILayout.HelpBox(formula, MessageType.None);
 
         DrawTwoFields(
@@ -161,7 +172,7 @@ public class MenuUpgradeManagerEditor : Editor
     private void DrawWeaponBaseStats()
     {
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("04  |  BASE WEAPON STATS", sectionTitleStyle);
+        DrawAccentHeader("04  |  BASE WEAPON STATS", BaseStatsAccent);
 
         EditorGUILayout.HelpBox(
             "Values before permanent upgrades. Weapon order matches the IDs used by the weapon scripts and RoundManager.",
@@ -221,21 +232,21 @@ public class MenuUpgradeManagerEditor : Editor
     private void DrawUpgradeCards()
     {
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("05  |  UPGRADE CARD REFERENCES", sectionTitleStyle);
+        DrawAccentHeader("05  |  UPGRADE CARD REFERENCES", CardsAccent);
 
         EditorGUILayout.HelpBox(
             "Cards are grouped by upgrade type. Assign the matching button, labels, and shop panel to each card.",
             MessageType.None);
 
-        DrawCardByType(0, "Damage Card");
-        DrawCardByType(1, "Ammo Card");
-        DrawCardByType(2, "Health Card");
+        DrawCardByType(0, "Damage Card", DamageAccent);
+        DrawCardByType(1, "Ammo Card", AmmoAccent);
+        DrawCardByType(2, "Health Card", HealthAccent);
 
         EditorGUILayout.EndVertical();
         EditorGUILayout.Space(3);
     }
 
-    private void DrawCardByType(int expectedType, string title)
+    private void DrawCardByType(int expectedType, string title, Color accent)
     {
         if (upgradeCards == null)
             return;
@@ -268,7 +279,7 @@ public class MenuUpgradeManagerEditor : Editor
         SerializedProperty selectedCard = upgradeCards.GetArrayElementAtIndex(matchingIndex);
 
         EditorGUILayout.BeginVertical(EditorStyles.textArea);
-        EditorGUILayout.LabelField(title, sectionTitleStyle);
+        DrawAccentHeader(title, accent);
 
         EditorGUILayout.PropertyField(
             selectedCard.FindPropertyRelative("type"),
@@ -307,7 +318,7 @@ public class MenuUpgradeManagerEditor : Editor
     private void DrawPreviewControls()
     {
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("06  |  BALANCE PREVIEW", sectionTitleStyle);
+        DrawAccentHeader("06  |  BALANCE PREVIEW", PreviewAccent);
 
         EditorGUILayout.HelpBox(
             "Tables start at level 0. Each row shows the final stat at that level, the cost paid to reach that level, and the total spent so far.",
@@ -347,7 +358,7 @@ public class MenuUpgradeManagerEditor : Editor
         int lastLevel = Mathf.Min(maxLevel, previewThroughLevel);
 
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("DAMAGE BY WEAPON", sectionTitleStyle);
+        DrawAccentHeader("DAMAGE BY WEAPON", DamageAccent);
         EditorGUILayout.LabelField(
             "Final Damage = Weapon Base Damage x Damage Multiplier",
             EditorStyles.miniLabel);
@@ -372,7 +383,7 @@ public class MenuUpgradeManagerEditor : Editor
         damageScroll = EditorGUILayout.BeginScrollView(
             damageScroll, true, true, GUILayout.Height(290));
 
-        DrawTableHeader(headers, widths);
+        DrawTableHeader(headers, widths, DamageAccent);
 
         float baseValue = GetFloat(profile, "baseValue", 1f);
         float valuePerLevel = GetFloat(profile, "valuePerLevel", 0.1f);
@@ -405,7 +416,7 @@ public class MenuUpgradeManagerEditor : Editor
                 FormatLong(totalSpent)
             };
 
-            DrawTableRow(cells, widths);
+            DrawTableRow(cells, widths, level, DamageAccent);
         }
 
         EditorGUILayout.EndScrollView();
@@ -423,7 +434,7 @@ public class MenuUpgradeManagerEditor : Editor
         int lastLevel = Mathf.Min(maxLevel, previewThroughLevel);
 
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("STARTING AMMO BY WEAPON", sectionTitleStyle);
+        DrawAccentHeader("STARTING AMMO BY WEAPON", AmmoAccent);
         EditorGUILayout.LabelField(
             "Final Ammo = RoundToInt(Weapon Base Ammo x Ammo Multiplier)",
             EditorStyles.miniLabel);
@@ -448,7 +459,7 @@ public class MenuUpgradeManagerEditor : Editor
         ammoScroll = EditorGUILayout.BeginScrollView(
             ammoScroll, true, true, GUILayout.Height(290));
 
-        DrawTableHeader(headers, widths);
+        DrawTableHeader(headers, widths, AmmoAccent);
 
         float baseValue = GetFloat(profile, "baseValue", 1f);
         float valuePerLevel = GetFloat(profile, "valuePerLevel", 0.1f);
@@ -481,7 +492,7 @@ public class MenuUpgradeManagerEditor : Editor
                 FormatLong(totalSpent)
             };
 
-            DrawTableRow(cells, widths);
+            DrawTableRow(cells, widths, level, AmmoAccent);
         }
 
         EditorGUILayout.EndScrollView();
@@ -499,7 +510,7 @@ public class MenuUpgradeManagerEditor : Editor
         int lastLevel = Mathf.Min(maxLevel, previewThroughLevel);
 
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("FORT HP BY LEVEL", sectionTitleStyle);
+        DrawAccentHeader("FORT HP BY LEVEL", HealthAccent);
         EditorGUILayout.LabelField(
             "Final HP = Max(1, RoundToInt(Base Value + Value Per Level x Level))",
             EditorStyles.miniLabel);
@@ -513,7 +524,7 @@ public class MenuUpgradeManagerEditor : Editor
         healthScroll = EditorGUILayout.BeginScrollView(
             healthScroll, true, true, GUILayout.Height(290));
 
-        DrawTableHeader(headers, widths);
+        DrawTableHeader(headers, widths, HealthAccent);
 
         float baseValue = GetFloat(profile, "baseValue", 100f);
         float valuePerLevel = GetFloat(profile, "valuePerLevel", 10f);
@@ -544,7 +555,7 @@ public class MenuUpgradeManagerEditor : Editor
                 FormatLong(totalSpent)
             };
 
-            DrawTableRow(cells, widths);
+            DrawTableRow(cells, widths, level, HealthAccent);
         }
 
         EditorGUILayout.EndScrollView();
@@ -552,24 +563,93 @@ public class MenuUpgradeManagerEditor : Editor
         EditorGUILayout.Space(3);
     }
 
-    private void DrawTableHeader(string[] cells, float[] widths)
+    private void DrawAccentHeader(string title, Color accent)
     {
-        EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
+        Rect rect = GUILayoutUtility.GetRect(0f, 28f, GUILayout.ExpandWidth(true));
 
-        for (int i = 0; i < cells.Length; i++)
-            GUILayout.Label(cells[i], tableHeaderStyle, GUILayout.Width(widths[i]), GUILayout.Height(30));
+        Color background = accent;
+        background.a = EditorGUIUtility.isProSkin ? 0.24f : 0.13f;
+        EditorGUI.DrawRect(rect, background);
 
-        EditorGUILayout.EndHorizontal();
+        EditorGUI.DrawRect(
+            new Rect(rect.x, rect.y, 4f, rect.height),
+            accent);
+
+        GUI.Label(
+            new Rect(rect.x + 10f, rect.y, rect.width - 12f, rect.height),
+            title,
+            sectionTitleStyle);
     }
 
-    private void DrawTableRow(string[] cells, float[] widths)
+    private void DrawTableHeader(string[] cells, float[] widths, Color accent)
     {
-        EditorGUILayout.BeginHorizontal();
+        float totalWidth = 0f;
+        for (int i = 0; i < widths.Length; i++)
+            totalWidth += widths[i];
 
+        Rect rect = GUILayoutUtility.GetRect(
+            totalWidth, 34f, GUILayout.ExpandWidth(false));
+
+        Color background = accent;
+        background.a = EditorGUIUtility.isProSkin ? 0.30f : 0.18f;
+        EditorGUI.DrawRect(rect, background);
+
+        float x = rect.x;
         for (int i = 0; i < cells.Length; i++)
-            GUILayout.Label(cells[i], tableCellStyle, GUILayout.Width(widths[i]), GUILayout.Height(23));
+        {
+            Rect cellRect = new Rect(x, rect.y, widths[i], rect.height);
+            GUI.Label(cellRect, cells[i], tableHeaderStyle);
+            x += widths[i];
+        }
+    }
 
-        EditorGUILayout.EndHorizontal();
+    private void DrawTableRow(string[] cells, float[] widths, int rowIndex, Color accent)
+    {
+        float totalWidth = 0f;
+        for (int i = 0; i < widths.Length; i++)
+            totalWidth += widths[i];
+
+        Rect rect = GUILayoutUtility.GetRect(
+            totalWidth, 25f, GUILayout.ExpandWidth(false));
+
+        Color background;
+
+        if (rowIndex % 2 == 0)
+        {
+            background = accent;
+            background.a = EditorGUIUtility.isProSkin ? 0.075f : 0.055f;
+        }
+        else
+        {
+            background = EditorGUIUtility.isProSkin
+                ? new Color(1f, 1f, 1f, 0.025f)
+                : new Color(0f, 0f, 0f, 0.025f);
+        }
+
+        EditorGUI.DrawRect(rect, background);
+
+        float x = rect.x;
+        for (int i = 0; i < cells.Length; i++)
+        {
+            Rect cellRect = new Rect(x, rect.y, widths[i], rect.height);
+            GUI.Label(cellRect, cells[i], tableCellStyle);
+            x += widths[i];
+        }
+
+        // A slightly stronger accent line marks the final preview level.
+        if (rowIndex > 0 && rowIndex == GetPreviewMaxLevelForVisibleTable())
+        {
+            Color line = accent;
+            line.a = EditorGUIUtility.isProSkin ? 0.65f : 0.8f;
+            EditorGUI.DrawRect(
+                new Rect(rect.x, rect.yMax - 2f, rect.width, 2f),
+                line);
+        }
+    }
+
+    private int GetPreviewMaxLevelForVisibleTable()
+    {
+        return previewThroughLevel;
     }
 
     private void EnsureStyles()
@@ -599,7 +679,10 @@ public class MenuUpgradeManagerEditor : Editor
                 fontSize = 11,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter,
-                wordWrap = true
+                wordWrap = true,
+                normal = { textColor = EditorGUIUtility.isProSkin
+                    ? new Color(0.96f, 0.97f, 1f)
+                    : new Color(0.12f, 0.15f, 0.19f) }
             };
         }
 
@@ -609,7 +692,10 @@ public class MenuUpgradeManagerEditor : Editor
             {
                 fontSize = 12,
                 alignment = TextAnchor.MiddleCenter,
-                clipping = TextClipping.Clip
+                clipping = TextClipping.Clip,
+                normal = { textColor = EditorGUIUtility.isProSkin
+                    ? new Color(0.90f, 0.92f, 0.95f)
+                    : new Color(0.16f, 0.18f, 0.21f) }
             };
         }
     }
