@@ -28,26 +28,11 @@ public class ShopManager : MonoBehaviour
     [SerializeField] private GameObject dialogPanel;
     [SerializeField] private GameObject connectionErrorPanel;
     [SerializeField] private GameObject lodingPanel;
-    [SerializeField] private GameObject successPanel;
     // پنل تشکر از حمایت بازیکن
     [SerializeField] private GameObject thankYouPanel;
 
-    [Space(5)]
-    [Header("UI Button")]
-    [SerializeField] private Button SilverBuyButton;
-    [SerializeField] private Button GoldBuyButton;
-
-    [Space(5)]
-    [Header("Product SKU - Non Consumable")]
-    // این دو محصول دائمی هستند و نباید Consume شوند.
-    [SerializeField] private string silverProductId;
-    [SerializeField] private string goldProductId;
-    // شناسه قدیمی فصل اول؛ فعلاً منطق خرید آن غیرفعال است و برای حفظ داده Inspector نگه داشته شده.
-    [SerializeField] private string seasonOneProductId;
-
-    [Space(5)]
-    [Header("Consumable Products")]
-    [Tooltip("محصولات مصرف‌شدنی؛ هر محصول می‌تواند دکمه و مقدار گلد جداگانه داشته باشد.")]
+    [Header("Four Consumable Products")]
+    [Tooltip("چهار محصول مصرف‌شدنی؛ برای هر محصول شناسه بازار، مقدار طلا و دکمه را در Inspector تنظیم کن.")]
     [SerializeField] private List<ConsumableShopProduct> consumableProducts =
         new List<ConsumableShopProduct>();
 
@@ -62,12 +47,6 @@ public class ShopManager : MonoBehaviour
 
     private void Awake()
     {
-        if (SilverBuyButton != null)
-            SilverBuyButton.onClick.AddListener(BuySilverPack);
-
-        if (GoldBuyButton != null)
-            GoldBuyButton.onClick.AddListener(BuyGoldPack);
-
         // دکمه هر محصول مصرف‌شدنی از روی لیست Inspector وصل می‌شود.
         if (consumableProducts != null)
         {
@@ -83,17 +62,46 @@ public class ShopManager : MonoBehaviour
             }
         }
 
+        if (consumableProducts == null || consumableProducts.Count != 4)
+            Debug.LogWarning("ShopManager: باید دقیقاً چهار محصول مصرف‌شدنی در Inspector تنظیم شود.", this);
+
         // اول بازی همه چیز بسته باشه
         CloseDialog();
     }
 
+    // خریدهای مصرف‌شدنی جامانده در شروع بازی هم بازیابی می‌شوند.
+    private async void Start()
+    {
+        if (_purchaseManager == null)
+        {
+            Debug.LogError("ShopManager: PurchaseManager در Inspector تنظیم نشده است.", this);
+            return;
+        }
+
+        _isBuying = true;
+
+        try
+        {
+            if (!await _purchaseManager.Init())
+                return;
+
+            if (!await RecoverPendingConsumables())
+                Debug.LogWarning("ShopManager: بعضی خریدهای مصرف‌شدنی هنوز در انتظار Consume هستند.", this);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogException(e, this);
+        }
+        finally
+        {
+            _isBuying = false;
+        }
+    }
+
     // ------------------------------------------------------------
-    // خریدهای دائمی (Non-Consumable)
+    // خریدهای مصرف‌شدنی (Consumable)
     // ------------------------------------------------------------
 
-    // بسته حمایتی سیلور: خرید دائمی و فقط یک‌بار
-    public async void BuySilverPack()
-    {
         if (_isBuying)
             return;
 
@@ -200,9 +208,6 @@ public class ShopManager : MonoBehaviour
     }
 
     // ------------------------------------------------------------
-    // خریدهای مصرف‌شدنی (Consumable)
-    // ------------------------------------------------------------
-
     private async void BuyConsumable(ConsumableShopProduct product)
     {
         if (_isBuying || product == null)
@@ -461,7 +466,6 @@ public class ShopManager : MonoBehaviour
     private void HideAllPanels()
     {
         if (lodingPanel != null) lodingPanel.SetActive(false);
-        if (successPanel != null) successPanel.SetActive(false);
         if (thankYouPanel != null) thankYouPanel.SetActive(false);
         if (connectionErrorPanel != null) connectionErrorPanel.SetActive(false);
     }
@@ -492,11 +496,4 @@ public class ShopManager : MonoBehaviour
         if (thankYouPanel != null) thankYouPanel.SetActive(status);
     }
 
-    private void SuccessPanel(bool status)
-    {
-        HideAllPanels();
-
-        if (dialogPanel != null) dialogPanel.SetActive(status);
-        if (successPanel != null) successPanel.SetActive(status);
-    }
 }
