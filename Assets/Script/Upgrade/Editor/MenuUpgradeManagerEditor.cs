@@ -162,10 +162,9 @@ public class MenuUpgradeManagerEditor : Editor
 
         DrawBaseStatsHeader();
 
-        int count = Mathf.Min(
-            WeaponNames.Length,
-            Mathf.Max(baseAmmo != null ? baseAmmo.arraySize : 0,
-                      baseDamage != null ? baseDamage.arraySize : 0));
+        int ammoCount = baseAmmo != null ? baseAmmo.arraySize : 0;
+        int damageCount = baseDamage != null ? baseDamage.arraySize : 0;
+        int count = Mathf.Min(WeaponNames.Length, Mathf.Min(ammoCount, damageCount));
 
         for (int i = 0; i < count; i++)
         {
@@ -333,11 +332,6 @@ public class MenuUpgradeManagerEditor : Editor
 
     private void DrawDamageTable()
     {
-        DrawTableSection(
-            "جدول دمیج",
-            "دمیج هر سلاح = دمیج پایه همان سلاح × ضریب دمیج ارتقا",
-            ref damageScroll);
-
         SerializedProperty profile = damageUpgrade;
         if (profile == null)
             return;
@@ -346,7 +340,10 @@ public class MenuUpgradeManagerEditor : Editor
         int lastLevel = Mathf.Min(maxLevel, previewThroughLevel);
 
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("مقادیر دمیج سلاح‌ها در هر لول", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("جدول دمیج سلاح‌ها", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField(
+            "دمیج نهایی = دمیج پایه همان سلاح × ضریب دمیج ارتقا",
+            EditorStyles.miniLabel);
 
         if (maxLevel > previewThroughLevel)
             EditorGUILayout.HelpBox("حداکثر لول این ارتقا " + maxLevel + " است؛ در حال حاضر فقط تا لول " + previewThroughLevel + " نمایش داده می‌شود.", MessageType.Info);
@@ -408,11 +405,6 @@ public class MenuUpgradeManagerEditor : Editor
 
     private void DrawAmmoTable()
     {
-        DrawTableSection(
-            "جدول مهمات",
-            "مهمات نهایی هر سلاح = گرد کردن (مهمات پایه همان سلاح × ضریب مهمات ارتقا)",
-            ref ammoScroll);
-
         SerializedProperty profile = ammoUpgrade;
         if (profile == null)
             return;
@@ -421,7 +413,10 @@ public class MenuUpgradeManagerEditor : Editor
         int lastLevel = Mathf.Min(maxLevel, previewThroughLevel);
 
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("مهمات شروع هر سلاح در هر لول", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("جدول مهمات شروع هر سلاح", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField(
+            "مهمات نهایی = گرد کردن (مهمات پایه همان سلاح × ضریب مهمات ارتقا)",
+            EditorStyles.miniLabel);
 
         if (maxLevel > previewThroughLevel)
             EditorGUILayout.HelpBox("حداکثر لول این ارتقا " + maxLevel + " است؛ در حال حاضر فقط تا لول " + previewThroughLevel + " نمایش داده می‌شود.", MessageType.Info);
@@ -483,11 +478,6 @@ public class MenuUpgradeManagerEditor : Editor
 
     private void DrawHealthTable()
     {
-        DrawTableSection(
-            "جدول سلامت پایگاه",
-            "HP پایگاه = بیشینه ۱ و گرد کردن (Base Value + Value Per Level × Level)",
-            ref healthScroll);
-
         SerializedProperty profile = healthUpgrade;
         if (profile == null)
             return;
@@ -496,7 +486,10 @@ public class MenuUpgradeManagerEditor : Editor
         int lastLevel = Mathf.Min(maxLevel, previewThroughLevel);
 
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("HP نهایی پایگاه در هر لول", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("جدول HP پایگاه", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField(
+            "HP نهایی = بیشینه ۱ و گرد کردن (Base Value + Value Per Level × Level)",
+            EditorStyles.miniLabel);
 
         if (maxLevel > previewThroughLevel)
             EditorGUILayout.HelpBox("حداکثر لول این ارتقا " + maxLevel + " است؛ در حال حاضر فقط تا لول " + previewThroughLevel + " نمایش داده می‌شود.", MessageType.Info);
@@ -542,14 +535,6 @@ public class MenuUpgradeManagerEditor : Editor
         EditorGUILayout.EndScrollView();
         EditorGUILayout.EndVertical();
         EditorGUILayout.Space(3);
-    }
-
-    private void DrawTableSection(string title, string formula, ref Vector2 scroll)
-    {
-        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
-        EditorGUILayout.LabelField(formula, EditorStyles.miniLabel);
-        EditorGUILayout.EndVertical();
     }
 
     private void DrawTableHeader(string[] cells, float[] widths)
