@@ -5,12 +5,14 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-// مدیر واحد ارتقاها و مقادیر پایه‌ی بازی؛ روی یک GameObject مستقل در منوی اصلی قرار می‌گیرد.
-// این آبجکت بعد از ورود به مرحله باقی می‌ماند تا RoundManager از همین تنظیمات استفاده کند.
+// مدیر ارتقاهای منو؛ مقادیر نهایی را محاسبه و مستقل از صحنه‌ی بازی در SecurePrefs ذخیره می‌کند.
 [DefaultExecutionOrder(-1000)]
 public class MenuUpgradeManager : MonoBehaviour
 {
-    public static MenuUpgradeManager Instance { get; private set; }
+    // نام کلیدها در RoundManager نیز با همین الگو استفاده می‌شوند.
+    private const string RoundAmmoKeyPrefix = "round_ammo_";
+    private const string RoundDamageKeyPrefix = "round_damage_";
+    private const string RoundBaseHpKey = "round_base_hp";
 
     public enum UpgradeType
     {
@@ -109,40 +111,11 @@ public class MenuUpgradeManager : MonoBehaviour
 
     private readonly List<ButtonBinding> buttonBindings = new List<ButtonBinding>();
 
-    // نمونه‌ی اصلی منو باید در طول مرحله زنده بماند.
-    // فقط وقتی صحنه‌ی Hub دوباره بارگذاری شد، نمونه‌ی تازه‌ی منو جایگزین قبلی می‌شود.
+    // مقادیر نهایی پیش از خروج از منو ذخیره می‌شوند؛ صحنه‌ی بازی به این کامپوننت وابسته نیست.
     private void Awake()
     {
-        if (Instance != null && Instance != this)
-        {
-            if (gameObject.scene.name == "Hub")
-            {
-                MenuUpgradeManager previousInstance = Instance;
-                Instance = this;
-
-                if (previousInstance != null)
-                    Destroy(previousInstance.gameObject);
-            }
-            else
-            {
-                Debug.LogWarning(
-                    "Duplicate MenuUpgradeManager in scene '" +
-                    gameObject.scene.name +
-                    "' was removed. The original menu settings are preserved.",
-                    this);
-
-                // فقط کامپوننت تکراری حذف شود؛ والد و فرزندان صحنه (از جمله سلاح‌ها) باقی بمانند.
-                Destroy(this);
-                return;
-            }
-        }
-        else
-        {
-            Instance = this;
-        }
-
-        DontDestroyOnLoad(gameObject);
         BindButtons();
+        SaveAllRoundSettings();
     }
 
     private void OnEnable()
@@ -163,9 +136,6 @@ public class MenuUpgradeManager : MonoBehaviour
     private void OnDestroy()
     {
         UnbindButtons();
-
-        if (Instance == this)
-            Instance = null;
     }
 
     // ------------------------------------------------------------
@@ -214,6 +184,53 @@ public class MenuUpgradeManager : MonoBehaviour
             float value = healthUpgrade != null ? healthUpgrade.GetValue(level) : 100f;
             return Mathf.Max(1, Mathf.RoundToInt(value));
         }
+    }
+
+
+    // ------------------------------------------------------------
+    // ذخیره‌ی مقادیر نهایی برای شروع مرحله
+    // ------------------------------------------------------------
+
+    private void SaveAllRoundSettings()
+    {
+        SaveDamageSettings();
+        SaveAmmoSettings();
+        SaveBaseHpSetting();
+    }
+
+    // ارتقای دمیج سراسری است؛ دمیج نهایی تمام سلاح‌ها ذخیره می‌شود.
+    private void SaveDamageSettings()
+    {
+        float multiplier = DamageMultiplier;
+
+        for (int i = 0; i < DataManager.WeaponCount; i++)
+        {
+            float finalDamage = GetBaseDamage(i) * multiplier;
+            SecurePrefs.SetFloat(RoundDamageKeyPrefix + i, Mathf.Max(0f, finalDamage));
+        }
+
+        SecurePrefs.Save();
+    }
+
+    // ارتقای مهمات سراسری است؛ مهمات نهایی تمام سلاح‌ها ذخیره می‌شود.
+    private void SaveAmmoSettings()
+    {
+        float multiplier = AmmoMultiplier;
+
+        for (int i = 0; i < DataManager.WeaponCount; i++)
+        {
+            int finalAmmo = Mathf.Max(0, Mathf.RoundToInt(GetBaseAmmo(i) * multiplier));
+            SecurePrefs.SetInt(RoundAmmoKeyPrefix + i, finalAmmo);
+        }
+
+        SecurePrefs.Save();
+    }
+
+    // ارتقای سلامت فقط روی HP پایه‌ی پایگاه اثر می‌گذارد.
+    private void SaveBaseHpSetting()
+    {
+        SecurePrefs.SetInt(RoundBaseHpKey, BaseHp);
+        SecurePrefs.Save();
     }
 
     // ------------------------------------------------------------
@@ -335,6 +352,20 @@ public class MenuUpgradeManager : MonoBehaviour
     {
         if (upgradeId < 0 || upgradeId >= DataManager.UpgradeCount)
             return;
+
+        // فقط گروهی که ارتقایش تغییر کرده دوباره محاسبه و ذخیره می‌شود.
+        switch (upgradeId)
+        {
+            case DataManager.UpgradeWeapons:
+                SaveDamageSettings();
+                break;
+            case DataManager.UpgradeAmmo:
+                SaveAmmoSettings();
+                break;
+            case DataManager.UpgradeBase:
+                SaveBaseHpSetting();
+                break;
+        }
 
         RefreshAllCards();
     }
