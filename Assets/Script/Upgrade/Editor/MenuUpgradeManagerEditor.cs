@@ -118,13 +118,13 @@ public class MenuUpgradeManagerEditor : Editor
             profile.FindPropertyRelative("maxLevel"),
             new GUIContent("حداکثر لول"),
             profile.FindPropertyRelative("basePrice"),
-            new GUIContent("قیمت پایه"));
+            new GUIContent("قیمت پایه", "هزینه خرید ارتقا از لول صفر به لول یک."));
 
         DrawTwoFields(
             profile.FindPropertyRelative("priceGrowth"),
-            new GUIContent("Price Growth  (مثلاً 1.25)"),
+            new GUIContent("Price Growth", "مثلاً 1.25 یعنی قیمت هر لول 25٪ بیشتر از لول قبلی می‌شود. کمینه مقدار 1 است."),
             profile.FindPropertyRelative("baseValue"),
-            new GUIContent("Base Value"));
+            new GUIContent("Base Value", "مقدار لول صفر؛ برای Damage و Ammo ضریب پایه و برای Health مقدار HP پایه است."));
 
         EditorGUILayout.PropertyField(
             profile.FindPropertyRelative("valuePerLevel"),
