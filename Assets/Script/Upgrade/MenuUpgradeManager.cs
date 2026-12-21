@@ -131,7 +131,8 @@ public class MenuUpgradeManager : MonoBehaviour
                     "' was removed. The original menu settings are preserved.",
                     this);
 
-                Destroy(gameObject);
+                // فقط کامپوننت تکراری حذف شود؛ والد و فرزندان صحنه (از جمله سلاح‌ها) باقی بمانند.
+                Destroy(this);
                 return;
             }
         }
