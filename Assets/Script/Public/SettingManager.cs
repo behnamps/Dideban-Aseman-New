@@ -44,7 +44,7 @@ public class SettingManager : MonoBehaviour
 
         float volume = PlayerPrefs.GetFloat("sliderValue", volumeSlider.value);
         float gameVolume = PlayerPrefs.GetFloat("GameSoundValue", gameSoundVolumeSlider.value);
-        float sensitivity = PlayerPrefs.GetFloat("GameSensitivity", 3f);
+        float sensitivity = LoadSensitivity();
 
         volumeSlider.SetValueWithoutNotify(volume);
         gameSoundVolumeSlider.SetValueWithoutNotify(gameVolume);
@@ -77,7 +77,29 @@ public class SettingManager : MonoBehaviour
 
     public void SetSensitivity(float value)
     {
-        PlayerPrefs.SetFloat("GameSensitivity", value);
+        SecurePrefs.SetFloat("GameSensitivity", value);
+        SecurePrefs.Save();
+    }
+
+    // مهاجرت یک‌باره‌ی تنظیم حساسیت قدیمی از PlayerPrefs به SecurePrefs.
+    private float LoadSensitivity()
+    {
+        const string key = "GameSensitivity";
+
+        if (!SecurePrefs.HasKey(key))
+        {
+            float oldValue = PlayerPrefs.GetFloat(key, 3f);
+            SecurePrefs.SetFloat(key, oldValue);
+            SecurePrefs.Save();
+        }
+
+        if (PlayerPrefs.HasKey(key))
+        {
+            PlayerPrefs.DeleteKey(key);
+            PlayerPrefs.Save();
+        }
+
+        return SecurePrefs.GetFloat(key, 3f);
     }
 
     public void ToggleActiveSound(bool value)
