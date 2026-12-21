@@ -416,7 +416,7 @@ public class MenuUpgradeManagerEditor : Editor
                 FormatLong(totalSpent)
             };
 
-            DrawTableRow(cells, widths, level, DamageAccent);
+            DrawTableRow(cells, widths, level, lastLevel, DamageAccent);
         }
 
         EditorGUILayout.EndScrollView();
@@ -492,7 +492,7 @@ public class MenuUpgradeManagerEditor : Editor
                 FormatLong(totalSpent)
             };
 
-            DrawTableRow(cells, widths, level, AmmoAccent);
+            DrawTableRow(cells, widths, level, lastLevel, AmmoAccent);
         }
 
         EditorGUILayout.EndScrollView();
@@ -555,7 +555,7 @@ public class MenuUpgradeManagerEditor : Editor
                 FormatLong(totalSpent)
             };
 
-            DrawTableRow(cells, widths, level, HealthAccent);
+            DrawTableRow(cells, widths, level, lastLevel, HealthAccent);
         }
 
         EditorGUILayout.EndScrollView();
@@ -603,7 +603,7 @@ public class MenuUpgradeManagerEditor : Editor
         }
     }
 
-    private void DrawTableRow(string[] cells, float[] widths, int rowIndex, Color accent)
+    private void DrawTableRow(string[] cells, float[] widths, int rowIndex, int lastLevel, Color accent)
     {
         float totalWidth = 0f;
         for (int i = 0; i < widths.Length; i++)
@@ -636,8 +636,8 @@ public class MenuUpgradeManagerEditor : Editor
             x += widths[i];
         }
 
-        // A slightly stronger accent line marks the final preview level.
-        if (rowIndex > 0 && rowIndex == GetPreviewMaxLevelForVisibleTable())
+        // A slightly stronger accent line marks the final row actually shown.
+        if (rowIndex > 0 && rowIndex == lastLevel)
         {
             Color line = accent;
             line.a = EditorGUIUtility.isProSkin ? 0.65f : 0.8f;
@@ -645,11 +645,6 @@ public class MenuUpgradeManagerEditor : Editor
                 new Rect(rect.x, rect.yMax - 2f, rect.width, 2f),
                 line);
         }
-    }
-
-    private int GetPreviewMaxLevelForVisibleTable()
-    {
-        return previewThroughLevel;
     }
 
     private void EnsureStyles()
