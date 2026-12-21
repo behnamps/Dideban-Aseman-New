@@ -9,10 +9,10 @@ public class MenuUpgradeManagerEditor : Editor
 {
     private static readonly string[] WeaponNames =
     {
-        "اتوکنون",
-        "هوی‌کنون",
-        "راکت لانچر",
-        "هومینگ میسل"
+        "Auto Cannon",
+        "Heavy Cannon",
+        "Rocket Launcher",
+        "Homing Missile"
     };
 
     private const int MaxPreviewLevel = 200;
@@ -31,6 +31,9 @@ public class MenuUpgradeManagerEditor : Editor
     private Vector2 ammoScroll;
     private Vector2 healthScroll;
 
+    private GUIStyle titleStyle;
+    private GUIStyle sectionTitleStyle;
+    private GUIStyle weaponLabelStyle;
     private GUIStyle tableHeaderStyle;
     private GUIStyle tableCellStyle;
 
@@ -49,23 +52,26 @@ public class MenuUpgradeManagerEditor : Editor
         serializedObject.Update();
         EnsureStyles();
 
+        float previousLabelWidth = EditorGUIUtility.labelWidth;
+        EditorGUIUtility.labelWidth = 125f;
+
         DrawHeader();
 
         // ترتیب ثابت و واضح: Damage، Ammo، Health
         DrawUpgradeProfile(
             damageUpgrade,
-            "01  |  ارتقای دمیج",
-            "ضریب دمیج همه سلاح‌ها = Base Value + (Value Per Level × Level)");
+            "01  |  DAMAGE UPGRADE",
+            "Damage multiplier = Base Value + (Value Per Level x Level)");
 
         DrawUpgradeProfile(
             ammoUpgrade,
-            "02  |  ارتقای مهمات",
-            "ضریب مهمات همه سلاح‌ها = Base Value + (Value Per Level × Level)");
+            "02  |  AMMO UPGRADE",
+            "Ammo multiplier = Base Value + (Value Per Level x Level)");
 
         DrawUpgradeProfile(
             healthUpgrade,
-            "03  |  ارتقای سلامت پایگاه",
-            "HP پایگاه = گرد کردن Base Value + (Value Per Level × Level)");
+            "03  |  BASE HEALTH UPGRADE",
+            "Fort HP = RoundToInt(Base Value + Value Per Level x Level)");
 
         DrawWeaponBaseStats();
         DrawUpgradeCards();
@@ -75,11 +81,12 @@ public class MenuUpgradeManagerEditor : Editor
 
         if (showTables)
         {
-            // داده‌ها از SerializedProperty خوانده می‌شوند؛ جدول همیشه با مقادیر فعلی هماهنگ است.
             DrawDamageTable();
             DrawAmmoTable();
             DrawHealthTable();
         }
+
+        EditorGUIUtility.labelWidth = previousLabelWidth;
     }
 
     private void DrawHeader()
@@ -88,14 +95,14 @@ public class MenuUpgradeManagerEditor : Editor
 
         EditorGUILayout.LabelField(
             "SKYWARDEN  |  UPGRADE BALANCE WORKBENCH",
-            EditorStyles.largeLabel);
+            titleStyle);
 
         EditorGUILayout.LabelField(
-            "پنل تنظیم و محاسبه اقتصاد ارتقاها",
-            EditorStyles.boldLabel);
+            "Upgrade tuning and level progression preview",
+            sectionTitleStyle);
 
         EditorGUILayout.HelpBox(
-            "پارامترهای ارتقا را در بخش‌های زیر تنظیم کن. جدول‌ها دقیقاً از فرمول‌های فعلی MenuUpgradeManager و RoundManager استفاده می‌کنند و هیچ داده‌ای از بازی یا ذخیره بازیکن را تغییر نمی‌دهند.",
+            "Tune the upgrade profiles below. Preview tables use the same formulas as MenuUpgradeManager and RoundManager. This tool does not modify player save data.",
             MessageType.Info);
 
         EditorGUILayout.EndVertical();
@@ -106,29 +113,29 @@ public class MenuUpgradeManagerEditor : Editor
     {
         if (profile == null)
         {
-            EditorGUILayout.HelpBox("بخش تنظیمات پیدا نشد: " + title, MessageType.Error);
+            EditorGUILayout.HelpBox("Upgrade settings not found: " + title, MessageType.Error);
             return;
         }
 
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
+        EditorGUILayout.LabelField(title, sectionTitleStyle);
         EditorGUILayout.HelpBox(formula, MessageType.None);
 
         DrawTwoFields(
             profile.FindPropertyRelative("maxLevel"),
-            new GUIContent("حداکثر لول"),
+            new GUIContent("Max Level"),
             profile.FindPropertyRelative("basePrice"),
-            new GUIContent("قیمت پایه", "هزینه خرید ارتقا از لول صفر به لول یک."));
+            new GUIContent("Base Price", "Price paid to upgrade from level 0 to level 1."));
 
         DrawTwoFields(
             profile.FindPropertyRelative("priceGrowth"),
-            new GUIContent("Price Growth", "مثلاً 1.25 یعنی قیمت هر لول 25٪ بیشتر از لول قبلی می‌شود. کمینه مقدار 1 است."),
+            new GUIContent("Price Growth", "Example: 1.25 increases each next upgrade price by 25%. Minimum value is 1."),
             profile.FindPropertyRelative("baseValue"),
-            new GUIContent("Base Value", "مقدار لول صفر؛ برای Damage و Ammo ضریب پایه و برای Health مقدار HP پایه است."));
+            new GUIContent("Base Value", "Level 0 value. For Damage and Ammo this is the base multiplier; for Health this is the base HP."));
 
         EditorGUILayout.PropertyField(
             profile.FindPropertyRelative("valuePerLevel"),
-            new GUIContent("Value Per Level", "مقداری که با هر لول به Base Value اضافه می‌شود."));
+            new GUIContent("Value Per Level", "Added to Base Value for each purchased level."));
 
         EditorGUILayout.EndVertical();
         EditorGUILayout.Space(3);
@@ -154,10 +161,10 @@ public class MenuUpgradeManagerEditor : Editor
     private void DrawWeaponBaseStats()
     {
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("04  |  مقادیر پایه هر سلاح", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("04  |  BASE WEAPON STATS", sectionTitleStyle);
 
         EditorGUILayout.HelpBox(
-            "این مقادیر قبل از اعمال ارتقای دائمی هستند. ترتیب دقیقاً مطابق شناسه‌هایی است که Weapon Scriptها و RoundManager استفاده می‌کنند.",
+            "Values before permanent upgrades. Weapon order matches the IDs used by the weapon scripts and RoundManager.",
             MessageType.None);
 
         DrawBaseStatsHeader();
@@ -170,7 +177,7 @@ public class MenuUpgradeManagerEditor : Editor
         {
             EditorGUILayout.BeginHorizontal();
 
-            GUILayout.Label(WeaponNames[i], GUILayout.Width(125));
+            GUILayout.Label(WeaponNames[i], weaponLabelStyle, GUILayout.Width(125));
 
             if (baseAmmo != null && i < baseAmmo.arraySize)
             {
@@ -194,7 +201,7 @@ public class MenuUpgradeManagerEditor : Editor
         if (count != WeaponNames.Length)
         {
             EditorGUILayout.HelpBox(
-                "تعداد خانه‌های آرایه مهمات یا دمیج با تعداد سلاح‌ها هماهنگ نیست. OnValidate باید آن را اصلاح کند.",
+                "Ammo or damage array does not contain all four weapons. Check OnValidate.",
                 MessageType.Warning);
         }
 
@@ -205,24 +212,24 @@ public class MenuUpgradeManagerEditor : Editor
     private void DrawBaseStatsHeader()
     {
         EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
-        GUILayout.Label("سلاح", EditorStyles.boldLabel, GUILayout.Width(125));
-        GUILayout.Label("مهمات پایه", EditorStyles.boldLabel, GUILayout.MinWidth(55));
-        GUILayout.Label("دمیج پایه", EditorStyles.boldLabel, GUILayout.MinWidth(55));
+        GUILayout.Label("Weapon", EditorStyles.boldLabel, GUILayout.Width(125));
+        GUILayout.Label("Base Ammo", EditorStyles.boldLabel, GUILayout.MinWidth(55));
+        GUILayout.Label("Base Damage", EditorStyles.boldLabel, GUILayout.MinWidth(55));
         EditorGUILayout.EndHorizontal();
     }
 
     private void DrawUpgradeCards()
     {
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("05  |  اتصال کارت‌های ارتقا", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("05  |  UPGRADE CARD REFERENCES", sectionTitleStyle);
 
         EditorGUILayout.HelpBox(
-            "کارت‌ها بر اساس نوع ارتقا مرتب نمایش داده می‌شوند؛ نوع کارت را با نوع دکمه و متن‌های همان کارت هماهنگ نگه دار.",
+            "Cards are grouped by upgrade type. Assign the matching button, labels, and shop panel to each card.",
             MessageType.None);
 
-        DrawCardByType(0, "کارت دمیج");
-        DrawCardByType(1, "کارت مهمات");
-        DrawCardByType(2, "کارت سلامت");
+        DrawCardByType(0, "Damage Card");
+        DrawCardByType(1, "Ammo Card");
+        DrawCardByType(2, "Health Card");
 
         EditorGUILayout.EndVertical();
         EditorGUILayout.Space(3);
@@ -253,7 +260,7 @@ public class MenuUpgradeManagerEditor : Editor
         if (matchingIndex < 0)
         {
             EditorGUILayout.HelpBox(
-                title + " پیدا نشد. مقدار Type کارت را بررسی کن.",
+                title + " was not found. Check the card Type.",
                 MessageType.Warning);
             return;
         }
@@ -261,36 +268,36 @@ public class MenuUpgradeManagerEditor : Editor
         SerializedProperty selectedCard = upgradeCards.GetArrayElementAtIndex(matchingIndex);
 
         EditorGUILayout.BeginVertical(EditorStyles.textArea);
-        EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
+        EditorGUILayout.LabelField(title, sectionTitleStyle);
 
         EditorGUILayout.PropertyField(
             selectedCard.FindPropertyRelative("type"),
-            new GUIContent("نوع ارتقا"));
+            new GUIContent("Upgrade Type"));
 
         EditorGUILayout.PropertyField(
             selectedCard.FindPropertyRelative("button"),
-            new GUIContent("دکمه خرید"));
+            new GUIContent("Buy Button"));
 
         EditorGUILayout.PropertyField(
             selectedCard.FindPropertyRelative("currentLevelText"),
-            new GUIContent("متن لول فعلی"));
+            new GUIContent("Current Level Text"));
 
         EditorGUILayout.PropertyField(
             selectedCard.FindPropertyRelative("nextLevelText"),
-            new GUIContent("متن لول بعدی"));
+            new GUIContent("Next Level Text"));
 
         EditorGUILayout.PropertyField(
             selectedCard.FindPropertyRelative("costText"),
-            new GUIContent("متن قیمت"));
+            new GUIContent("Cost Text"));
 
         EditorGUILayout.PropertyField(
             selectedCard.FindPropertyRelative("shopPanel"),
-            new GUIContent("پنل فروشگاه"));
+            new GUIContent("Shop Panel"));
 
         if (matches > 1)
         {
             EditorGUILayout.HelpBox(
-                "چند کارت با این نوع ارتقا ثبت شده است. فقط اولین کارت نمایش داده شد؛ نوع کارت‌های تکراری را اصلاح کن.",
+                "More than one card uses this upgrade type. Only the first card is shown. Fix duplicate card types.",
                 MessageType.Warning);
         }
 
@@ -300,30 +307,30 @@ public class MenuUpgradeManagerEditor : Editor
     private void DrawPreviewControls()
     {
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("06  |  محاسبه و پیش‌نمایش بالانس", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("06  |  BALANCE PREVIEW", sectionTitleStyle);
 
         EditorGUILayout.HelpBox(
-            "جدول از لول صفر شروع می‌شود. در هر ردیف، مقدار نهایی همان لول، هزینه خرید لول بعدی و مجموع هزینه‌ای که تا آن لول پرداخت شده نمایش داده می‌شود.",
+            "Tables start at level 0. Each row shows the final stat at that level, the cost paid to reach that level, and the total spent so far.",
             MessageType.None);
 
         EditorGUILayout.BeginHorizontal();
 
         previewThroughLevel = EditorGUILayout.IntField(
-            new GUIContent("نمایش تا لول"),
+            new GUIContent("Preview Through Level"),
             previewThroughLevel);
 
         previewThroughLevel = Mathf.Clamp(previewThroughLevel, 1, MaxPreviewLevel);
 
-        if (GUILayout.Button("محاسبه / نوسازی جدول‌ها", GUILayout.Height(24)))
+        if (GUILayout.Button("Generate / Refresh Tables", GUILayout.Height(24)))
             showTables = true;
 
-        if (GUILayout.Button("بستن جدول‌ها", GUILayout.Height(24), GUILayout.Width(95)))
+        if (GUILayout.Button("Hide Tables", GUILayout.Height(24), GUILayout.Width(95)))
             showTables = false;
 
         EditorGUILayout.EndHorizontal();
 
         EditorGUILayout.LabelField(
-            "سقف نمایش: " + previewThroughLevel + " لول  |  حداکثر قابل نمایش: " + MaxPreviewLevel,
+            "Showing through level " + previewThroughLevel + "  |  Preview limit: " + MaxPreviewLevel,
             EditorStyles.miniLabel);
 
         EditorGUILayout.EndVertical();
@@ -340,24 +347,24 @@ public class MenuUpgradeManagerEditor : Editor
         int lastLevel = Mathf.Min(maxLevel, previewThroughLevel);
 
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("جدول دمیج سلاح‌ها", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("DAMAGE BY WEAPON", sectionTitleStyle);
         EditorGUILayout.LabelField(
-            "دمیج نهایی = دمیج پایه همان سلاح × ضریب دمیج ارتقا",
+            "Final Damage = Weapon Base Damage x Damage Multiplier",
             EditorStyles.miniLabel);
 
         if (maxLevel > previewThroughLevel)
-            EditorGUILayout.HelpBox("حداکثر لول این ارتقا " + maxLevel + " است؛ در حال حاضر فقط تا لول " + previewThroughLevel + " نمایش داده می‌شود.", MessageType.Info);
+            EditorGUILayout.HelpBox("Upgrade max level is " + maxLevel + ". Showing only through level " + previewThroughLevel + ".", MessageType.Info);
 
         string[] headers =
         {
-            "لول",
-            "ضریب",
-            "اتوکنون",
-            "هوی‌کنون",
-            "راکت",
-            "هومینگ",
-            "قیمت لول بعد",
-            "هزینه تجمعی"
+            "Level",
+            "Multiplier",
+            "Auto Cannon",
+            "Heavy Cannon",
+            "Rocket",
+            "Homing",
+            "Cost to Reach Level",
+            "Total Spent"
         };
 
         float[] widths = { 42, 68, 80, 80, 80, 80, 95, 100 };
@@ -377,8 +384,14 @@ public class MenuUpgradeManagerEditor : Editor
         for (int level = 0; level <= lastLevel; level++)
         {
             float multiplier = CalculateUpgradeValue(baseValue, valuePerLevel, level);
-            int nextPrice = CalculatePrice(basePrice, growth, level);
-            bool isMax = level >= maxLevel;
+
+            // Cost paid to reach this level (level 0 is the starting state).
+            int levelPrice = level > 0
+                ? CalculatePrice(basePrice, growth, level - 1)
+                : 0;
+
+            if (level > 0)
+                totalSpent += levelPrice;
 
             string[] cells =
             {
@@ -388,14 +401,11 @@ public class MenuUpgradeManagerEditor : Editor
                 FormatFloat(GetBaseDamage(1) * multiplier),
                 FormatFloat(GetBaseDamage(2) * multiplier),
                 FormatFloat(GetBaseDamage(3) * multiplier),
-                isMax ? "حداکثر" : FormatInt(nextPrice),
+                level == 0 ? "-" : FormatInt(levelPrice),
                 FormatLong(totalSpent)
             };
 
             DrawTableRow(cells, widths);
-
-            if (!isMax)
-                totalSpent += nextPrice;
         }
 
         EditorGUILayout.EndScrollView();
@@ -413,24 +423,24 @@ public class MenuUpgradeManagerEditor : Editor
         int lastLevel = Mathf.Min(maxLevel, previewThroughLevel);
 
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("جدول مهمات شروع هر سلاح", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("STARTING AMMO BY WEAPON", sectionTitleStyle);
         EditorGUILayout.LabelField(
-            "مهمات نهایی = گرد کردن (مهمات پایه همان سلاح × ضریب مهمات ارتقا)",
+            "Final Ammo = RoundToInt(Weapon Base Ammo x Ammo Multiplier)",
             EditorStyles.miniLabel);
 
         if (maxLevel > previewThroughLevel)
-            EditorGUILayout.HelpBox("حداکثر لول این ارتقا " + maxLevel + " است؛ در حال حاضر فقط تا لول " + previewThroughLevel + " نمایش داده می‌شود.", MessageType.Info);
+            EditorGUILayout.HelpBox("Upgrade max level is " + maxLevel + ". Showing only through level " + previewThroughLevel + ".", MessageType.Info);
 
         string[] headers =
         {
-            "لول",
-            "ضریب",
-            "اتوکنون",
-            "هوی‌کنون",
-            "راکت",
-            "هومینگ",
-            "قیمت لول بعد",
-            "هزینه تجمعی"
+            "Level",
+            "Multiplier",
+            "Auto Cannon",
+            "Heavy Cannon",
+            "Rocket",
+            "Homing",
+            "Cost to Reach Level",
+            "Total Spent"
         };
 
         float[] widths = { 42, 68, 80, 80, 80, 80, 95, 100 };
@@ -450,8 +460,14 @@ public class MenuUpgradeManagerEditor : Editor
         for (int level = 0; level <= lastLevel; level++)
         {
             float multiplier = CalculateUpgradeValue(baseValue, valuePerLevel, level);
-            int nextPrice = CalculatePrice(basePrice, growth, level);
-            bool isMax = level >= maxLevel;
+
+            // Cost paid to reach this level (level 0 is the starting state).
+            int levelPrice = level > 0
+                ? CalculatePrice(basePrice, growth, level - 1)
+                : 0;
+
+            if (level > 0)
+                totalSpent += levelPrice;
 
             string[] cells =
             {
@@ -461,14 +477,11 @@ public class MenuUpgradeManagerEditor : Editor
                 FormatInt(Mathf.RoundToInt(GetBaseAmmo(1) * multiplier)),
                 FormatInt(Mathf.RoundToInt(GetBaseAmmo(2) * multiplier)),
                 FormatInt(Mathf.RoundToInt(GetBaseAmmo(3) * multiplier)),
-                isMax ? "حداکثر" : FormatInt(nextPrice),
+                level == 0 ? "-" : FormatInt(levelPrice),
                 FormatLong(totalSpent)
             };
 
             DrawTableRow(cells, widths);
-
-            if (!isMax)
-                totalSpent += nextPrice;
         }
 
         EditorGUILayout.EndScrollView();
@@ -486,15 +499,15 @@ public class MenuUpgradeManagerEditor : Editor
         int lastLevel = Mathf.Min(maxLevel, previewThroughLevel);
 
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-        EditorGUILayout.LabelField("جدول HP پایگاه", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("FORT HP BY LEVEL", sectionTitleStyle);
         EditorGUILayout.LabelField(
-            "HP نهایی = بیشینه ۱ و گرد کردن (Base Value + Value Per Level × Level)",
+            "Final HP = Max(1, RoundToInt(Base Value + Value Per Level x Level))",
             EditorStyles.miniLabel);
 
         if (maxLevel > previewThroughLevel)
-            EditorGUILayout.HelpBox("حداکثر لول این ارتقا " + maxLevel + " است؛ در حال حاضر فقط تا لول " + previewThroughLevel + " نمایش داده می‌شود.", MessageType.Info);
+            EditorGUILayout.HelpBox("Upgrade max level is " + maxLevel + ". Showing only through level " + previewThroughLevel + ".", MessageType.Info);
 
-        string[] headers = { "لول", "HP پایگاه", "قیمت لول بعد", "هزینه تجمعی" };
+        string[] headers = { "Level", "Fort HP", "Cost to Reach Level", "Total Spent" };
         float[] widths = { 65, 110, 125, 125 };
 
         healthScroll = EditorGUILayout.BeginScrollView(
@@ -515,21 +528,23 @@ public class MenuUpgradeManagerEditor : Editor
                 1,
                 Mathf.RoundToInt(CalculateUpgradeValue(baseValue, valuePerLevel, level)));
 
-            int nextPrice = CalculatePrice(basePrice, growth, level);
-            bool isMax = level >= maxLevel;
+            // Cost paid to reach this level (level 0 is the starting state).
+            int levelPrice = level > 0
+                ? CalculatePrice(basePrice, growth, level - 1)
+                : 0;
+
+            if (level > 0)
+                totalSpent += levelPrice;
 
             string[] cells =
             {
                 level.ToString(CultureInfo.InvariantCulture),
                 FormatInt(hp),
-                isMax ? "حداکثر" : FormatInt(nextPrice),
+                level == 0 ? "-" : FormatInt(levelPrice),
                 FormatLong(totalSpent)
             };
 
             DrawTableRow(cells, widths);
-
-            if (!isMax)
-                totalSpent += nextPrice;
         }
 
         EditorGUILayout.EndScrollView();
@@ -561,8 +576,27 @@ public class MenuUpgradeManagerEditor : Editor
     {
         if (tableHeaderStyle == null)
         {
+            titleStyle = new GUIStyle(EditorStyles.largeLabel)
+            {
+                fontSize = 17,
+                fontStyle = FontStyle.Bold
+            };
+
+            sectionTitleStyle = new GUIStyle(EditorStyles.boldLabel)
+            {
+                fontSize = 13,
+                fontStyle = FontStyle.Bold
+            };
+
+            weaponLabelStyle = new GUIStyle(EditorStyles.label)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold
+            };
+
             tableHeaderStyle = new GUIStyle(EditorStyles.miniLabel)
             {
+                fontSize = 11,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = true
@@ -573,6 +607,7 @@ public class MenuUpgradeManagerEditor : Editor
         {
             tableCellStyle = new GUIStyle(EditorStyles.label)
             {
+                fontSize = 12,
                 alignment = TextAnchor.MiddleCenter,
                 clipping = TextClipping.Clip
             };
