@@ -16,6 +16,7 @@ public static class DataManager
     private const string ScoreKey = "score";
     private const string UpgradeLevelPrefix = "upgrade_level_";
     private const string LevelUnlockedPrefix = "level_unlocked_";
+    private const string LevelPurchasedPrefix = "level_purchased_";
     private const string GiftGivenKey = "first_gift_given";
 
     // کلیدهای دستاوردها
@@ -234,7 +235,8 @@ public static class DataManager
     // باز بودن مرحله‌ها
     // ------------------------------------------------------------
 
-    // آیا مرحله با خرید (یا شرط دیگر) برای همیشه باز شده است؟
+    // آیا مرحله از طریق شرطی دائمی باز شده است؟
+    // این وضعیت برای مرحله‌هایی است که پس از رسیدن به امتیاز، دیگر قفل نمی‌شوند.
     public static bool IsLevelUnlocked(int levelId)
     {
         if (levelId < 0) return false;
@@ -242,7 +244,26 @@ public static class DataManager
         return SecurePrefs.GetBool(LevelUnlockedPrefix + levelId, false);
     }
 
-    // باز کردن دائمی یک مرحله
+    // آیا بازیکن هزینه‌ی خرید یک‌باره‌ی این مرحله را پرداخت کرده است؟
+    // خرید با دسترسی دائمی یکی نیست؛ مرحله‌ی خریداری‌شده ممکن است همچنان شرط امتیاز داشته باشد.
+    public static bool IsLevelPurchased(int levelId)
+    {
+        if (levelId < 0) return false;
+
+        return SecurePrefs.GetBool(LevelPurchasedPrefix + levelId, false);
+    }
+
+    // ثبت خرید یک‌باره‌ی مرحله
+    public static void MarkLevelPurchased(int levelId)
+    {
+        if (levelId < 0) return;
+        if (IsLevelPurchased(levelId)) return;
+
+        SecurePrefs.SetBool(LevelPurchasedPrefix + levelId, true);
+        SecurePrefs.Save();
+    }
+
+    // باز کردن دائمی یک مرحله بر اساس شرط keepUnlocked
     public static void UnlockLevel(int levelId)
     {
         if (levelId < 0) return;
