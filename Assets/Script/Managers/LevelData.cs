@@ -20,7 +20,7 @@ public class LevelData : ScriptableObject
     [Header("شرط‌های دسترسی")]
     public int requiredScore;       // امتیاز لازم برای ورود (0 یعنی بدون شرط)
     public int goldPrice;           // قیمت خرید یک‌باره‌ی مرحله (0 یعنی رایگان)
-    public bool keepUnlocked;       // با رسیدن به امتیاز، برای همیشه باز بماند
+    public bool keepUnlocked;       // فقط برای مراحل رایگان امتیازی: پس از رسیدن به امتیاز، برای همیشه باز بماند
 
     [Header("هزینه‌ی هر بار ورود")]
     public int entryFee;            // سکه‌ای که با هر بار زدن دکمه‌ی شروع کم می‌شود (0 یعنی رایگان)
