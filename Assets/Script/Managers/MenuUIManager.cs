@@ -115,29 +115,38 @@ public class MenuUIManager : MonoBehaviour
 
     // ------------------------------------------------------------
     // محاسبه‌ی وضعیت مرحله
-    // ترتیب چک: اول خریده‌شده، بعد امتیاز، بعد خرید
+    // خرید یک‌باره و صلاحیت ورود بر اساس امتیاز فعلی، جداگانه بررسی می‌شوند.
     // ------------------------------------------------------------
     private LevelState GetState(LevelData info)
     {
-        // اگر قبلاً دائمی باز شده، باز است (امتیاز دیگر مهم نیست)
-        if (DataManager.IsLevelUnlocked(info.levelId))
+        bool isPaidLevel = info.goldPrice > 0;
+        bool isPurchased = DataManager.IsLevelPurchased(info.levelId);
+
+        // سازگاری با نسخه‌های قبلی:
+        // قبلاً خرید مرحله در level_unlocked ذخیره می‌شد.
+        // آن وضعیت را به خرید یک‌باره منتقل می‌کنیم تا بازیکن مجبور به خرید مجدد نشود.
+        if (isPaidLevel && !isPurchased && DataManager.IsLevelUnlocked(info.levelId))
+        {
+            DataManager.MarkLevelPurchased(info.levelId);
+            isPurchased = true;
+        }
+
+        // بازشدن دائمی فقط برای مرحله‌هایی است که خرید یک‌باره ندارند.
+        if (!isPaidLevel && DataManager.IsLevelUnlocked(info.levelId))
             return LevelState.Open;
 
-        // مرحله‌ی بدون شرط امتیاز و بدون قیمت خرید، همیشه باز است
-        if (info.requiredScore <= 0 && info.goldPrice <= 0)
-            return LevelState.Open;
-
-        // مرحله‌ی اول: اگر امتیاز کافی نیست، قفل است
-        if (DataManager.Score < info.requiredScore)
+        // شرط امتیاز همیشه بر اساس امتیاز فعلی بررسی می‌شود؛
+        // حتی اگر بازیکن قبلاً مرحله‌ی پولی را خریده باشد.
+        if (info.requiredScore > 0 && DataManager.Score < info.requiredScore)
             return LevelState.LockedByScore;
 
-        // مرحله‌ی دوم: امتیاز کافی است ولی قیمت خرید دارد، پس باید خریده شود
-        if (info.goldPrice > 0)
-            return LevelState.Purchasable;
+        // مرحله‌ی پولی: اگر قبلاً خریده شده، فقط شرط امتیاز باقی می‌ماند.
+        if (isPaidLevel)
+            return isPurchased ? LevelState.Open : LevelState.Purchasable;
 
-        // فقط شرط امتیاز داشت و به آن رسیده: باز است
-        // اگر keepUnlocked تیک دارد، برای همیشه ذخیره می‌شود
-        if (info.keepUnlocked)
+        // مرحله‌ی رایگانِ امتیازی
+        // keepUnlocked مشخص می‌کند پس از اولین رسیدن به امتیاز، دائمی باز بماند یا نه.
+        if (info.requiredScore > 0 && info.keepUnlocked)
             DataManager.UnlockLevel(info.levelId);
 
         return LevelState.Open;
@@ -205,16 +214,21 @@ public class MenuUIManager : MonoBehaviour
         return "شروع مأموریت";
     }
 
-    // متن شروط ورود (امتیاز لازم، قیمت خرید، هزینه‌ی هر بار ورود)
+    // متن شروط ورود (امتیاز لازم، وضعیت خرید، هزینه‌ی هر بار ورود)
     private string BuildRequirementsText(LevelData info)
     {
         string text = "";
 
         if (info.requiredScore > 0)
-            text += "حداقل امتیاز: " + info.requiredScore + "\n";
+            text += "حداقل امتیاز فعلی برای ورود: " + info.requiredScore + "\n";
 
         if (info.goldPrice > 0)
-            text += "قیمت خرید مرحله: " + info.goldPrice + " سکه\n";
+        {
+            if (DataManager.IsLevelPurchased(info.levelId))
+                text += "خرید مرحله: انجام شده (نیازی به خرید مجدد نیست)\n";
+            else
+                text += "خرید یک‌باره‌ی مرحله: " + info.goldPrice + " سکه\n";
+        }
 
         if (info.entryFee > 0)
         {
@@ -270,11 +284,12 @@ public class MenuUIManager : MonoBehaviour
         }
         else if (state == LevelState.Purchasable)
         {
-            // تلاش برای خرید مرحله
+            // تلاش برای خرید یک‌باره‌ی مرحله
             if (DataManager.TrySpendGold(info.goldPrice))
             {
-                // خرید موفق: برای همیشه باز می‌شود
-                DataManager.UnlockLevel(info.levelId);
+                // مالکیت خرید ذخیره می‌شود؛ شرط امتیاز فعلی همچنان در هر ورود بررسی خواهد شد.
+                DataManager.MarkLevelPurchased(info.levelId);
+                RefreshMissionPanel();
             }
             else
             {
