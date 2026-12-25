@@ -74,6 +74,7 @@ public class WaveManager : MonoBehaviour
     [Min(1)] [SerializeField] private int maxWaveCount = 4;
 
     [Header("نحوه توزیع دشمنان بین موج‌ها")]
+    [Tooltip("با ۸ دشمن و ۴ موج: Even = 2/2/2/2، Front Loaded = 3/2/2/1، Back Loaded = 1/2/2/3 و Random = توزیع نامتعادل تصادفی. برنامه نهایی هنگام فشردن دکمه شروع تولید می‌شود.")]
     [SerializeField] private WaveDistribution distributionMode = WaveDistribution.Even;
 
     [Header("الگوهای مجاز حمله")]
@@ -843,7 +844,7 @@ public class WaveManager : MonoBehaviour
 
     private void OnStartPressed()
     {
-        if (hasStarted || !hasGeneratedWaves)
+        if (hasStarted)
             return;
 
         // برنامه حمله هنگام فشردن شروع دوباره ساخته می‌شود تا آخرین تنظیمات
