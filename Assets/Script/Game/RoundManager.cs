@@ -272,6 +272,12 @@ public class RoundManager : MonoBehaviour
 
         remainingAmmo[weaponId]--;
         activePlayerProjectiles++;
+
+        // هشدار را همان لحظه‌ای نشان بده که آخرین مهمات مصرف شد.
+        // برای اعلام شکست نهایی، همچنان منتظر پرتابه‌های در حال پرواز می‌مانیم.
+        if (GetTotalRemainingAmmo() == 0 && MissionManager.instance != null)
+            MissionManager.instance.ShowNoAmmoWarning();
+
         return true;
     }
 
