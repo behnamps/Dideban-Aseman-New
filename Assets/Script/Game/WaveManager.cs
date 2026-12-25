@@ -2,23 +2,54 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 public class WaveManager : MonoBehaviour
 {
+    public enum WaveDistribution
+    {
+        [InspectorName("Even - توزیع متعادل")]
+        Even,
+        [InspectorName("Front Loaded - فشار بیشتر در ابتدا")]
+        FrontLoaded,
+        [InspectorName("Back Loaded - فشار بیشتر در انتها")]
+        BackLoaded,
+        [InspectorName("Random - توزیع تصادفی")]
+        Random
+    }
+
     public enum WavePattern
     {
         Grouped,
         Mixed,
         Alternating,
         Burst,
-        RandomOrder
+
+        // فقط برای تبدیل تنظیمات ذخیره‌شده نسخه قبلی نگه داشته شده است.
+        RandomOrder,
+
+        ProgressiveAssault
+    }
+
+    [System.Serializable]
+    private class EnemyRosterEntry
+    {
+        [Tooltip("Prefab باید در EnemyPM هم Pool داشته باشد.")]
+        public GameObject prefab;
+
+        [Min(0)]
+        [Tooltip("تعداد کل این دشمن در کل مرحله؛ این عدد در تمام موج‌ها حفظ می‌شود.")]
+        public int totalCount = 0;
     }
 
     private class EnemyGroup
     {
         public string enemyKey;
         public int count;
+
+        // مقدار منفی یعنی استفاده از بازه معمول Spawn Delay.
+        public float spawnInterval = -1f;
         public float delayAfterGroup;
     }
 
@@ -26,38 +57,54 @@ public class WaveManager : MonoBehaviour
     {
         public List<EnemyGroup> groups = new List<EnemyGroup>();
         public float delayAfterWave;
+        public WavePattern pattern;
     }
 
-    [Header("دشمن‌های مجاز این مرحله")]
-    [Tooltip("Prefab دشمن‌هایی را که اجازه دارند در این مرحله ظاهر شوند، از Project به این لیست بکش.")]
-    [SerializeField] private List<GameObject> allowedEnemyPrefabs = new List<GameObject>();
+    [Header("ترکیب دشمنان مرحله")]
+    [SerializeField] private List<EnemyRosterEntry> enemyRoster = new List<EnemyRosterEntry>();
 
-    [Header("تعداد موج‌ها (تنظیم جداگانه برای هر صحنه)")]
-    [Min(1)] [SerializeField] private int minWaveCount = 3;
-    [Min(1)] [SerializeField] private int maxWaveCount = 5;
+    // برای حفظ Prefabهای تنظیم‌شده در صحنه‌های نسخه قبلی.
+    // OnValidate آن‌ها را به Enemy Roster جدید تبدیل می‌کند.
+    [FormerlySerializedAs("allowedEnemyPrefabs")]
+    [SerializeField, HideInInspector]
+    private List<GameObject> legacyAllowedEnemyPrefabs = new List<GameObject>();
 
-    [Header("تعداد دشمن در هر موج")]
-    [Min(1)] [SerializeField] private int minEnemiesPerWave = 2;
-    [Min(1)] [SerializeField] private int maxEnemiesPerWave = 5;
+    [Header("تعداد موج‌ها")]
+    [Min(1)] [SerializeField] private int minWaveCount = 2;
+    [Min(1)] [SerializeField] private int maxWaveCount = 4;
 
-    [Header("الگوهای مجاز موج")]
+    [Header("نحوه توزیع دشمنان بین موج‌ها")]
+    [SerializeField] private WaveDistribution distributionMode = WaveDistribution.Even;
+
+    [Header("الگوهای مجاز حمله")]
+    [Tooltip("سیستم در هر موج یکی از الگوهای فعال و متناسب با دشمنان موجود را انتخاب می‌کند.")]
     [SerializeField] private List<WavePattern> enabledPatterns = new List<WavePattern>
     {
         WavePattern.Grouped,
         WavePattern.Mixed,
         WavePattern.Alternating,
         WavePattern.Burst,
-        WavePattern.RandomOrder
+        WavePattern.ProgressiveAssault
     };
 
     [Header("زمان‌بندی اسپاون")]
     [Min(0f)] public float firstWaveDelay = 3f;
+
     [Min(0f)] [SerializeField] private float minDelayBetweenSpawns = 0.4f;
     [Min(0f)] [SerializeField] private float maxDelayBetweenSpawns = 1f;
+
     [Min(0f)] [SerializeField] private float minDelayAfterWave = 3f;
     [Min(0f)] [SerializeField] private float maxDelayAfterWave = 6f;
-    [Min(0f)] [SerializeField] private float minBurstPause = 1f;
-    [Min(0f)] [SerializeField] private float maxBurstPause = 2f;
+
+    [Header("تنظیمات گروه‌های حمله")]
+    [Min(1)] [SerializeField] private int maxEnemiesPerGroup = 5;
+
+    [Min(0f)]
+    [Tooltip("فاصله ورود دشمنان داخل هر گروه Burst؛ مقدار کم باعث هجوم سریع‌تر می‌شود.")]
+    [SerializeField] private float burstSpawnInterval = 0.08f;
+
+    [Min(0f)] [SerializeField] private float minGroupPause = 1f;
+    [Min(0f)] [SerializeField] private float maxGroupPause = 2f;
 
     [Header("نقاط اسپاون")]
     public Transform[] spawnPoints;
@@ -72,6 +119,7 @@ public class WaveManager : MonoBehaviour
 
     private readonly List<Transform> validSpawnPoints = new List<Transform>();
     private readonly List<string> validEnemyKeys = new List<string>();
+    private readonly Dictionary<string, int> enemyTotalsByKey = new Dictionary<string, int>();
     private readonly List<Wave> generatedWaves = new List<Wave>();
 
     private int totalEnemies;
@@ -121,7 +169,7 @@ public class WaveManager : MonoBehaviour
         StartCoroutine(WaitForPool());
     }
 
-    // ابتدا منتظر آماده‌شدن Pool می‌مانیم و بعد موج‌ها را تولید می‌کنیم.
+    // ابتدا منتظر آماده‌شدن Pool می‌مانیم و بعد برنامه حمله را تولید می‌کنیم.
     private IEnumerator WaitForPool()
     {
         SetInfo("در حال آماده‌سازی دشمن‌ها...");
@@ -139,73 +187,248 @@ public class WaveManager : MonoBehaviour
         startButton.gameObject.SetActive(true);
     }
 
-    // فقط کلیدهایی پذیرفته می‌شوند که در EnemyPM واقعاً Pool داشته باشند.
+    // تعداد کل هر نوع دشمن از Enemy Roster خوانده می‌شود و بین موج‌ها تقسیم می‌شود.
     private bool GenerateWaves()
     {
+        hasGeneratedWaves = false;
         validEnemyKeys.Clear();
+        enemyTotalsByKey.Clear();
+        generatedWaves.Clear();
 
-        if (allowedEnemyPrefabs != null)
+        if (enemyRoster == null || enemyRoster.Count == 0)
         {
-            foreach (GameObject prefab in allowedEnemyPrefabs)
-            {
-                if (prefab == null)
-                    continue;
-
-                if (!EnemyPM.instance.TryGetPoolKey(prefab, out string key))
-                {
-                    Debug.LogWarning("WaveManager: این Prefab در EnemyPM Pool ندارد: " + prefab.name, this);
-                    continue;
-                }
-
-                if (!validEnemyKeys.Contains(key))
-                    validEnemyKeys.Add(key);
-            }
-        }
-
-        if (validEnemyKeys.Count == 0)
-        {
-            Debug.LogError("WaveManager: هیچ Prefab معتبری در Allowed Enemy Prefabs انتخاب نشده است.", this);
-            SetInfo("دشمن معتبری انتخاب نشده است");
+            Debug.LogError("WaveManager: فهرست Enemy Roster خالی است.", this);
+            SetInfo("فهرست دشمنان تنظیم نشده است");
             return false;
         }
 
-        int minWaves = Mathf.Max(1, minWaveCount);
-        int maxWaves = Mathf.Max(minWaves, maxWaveCount);
+        foreach (EnemyRosterEntry entry in enemyRoster)
+        {
+            if (entry == null || entry.prefab == null || entry.totalCount <= 0)
+                continue;
+
+            if (!EnemyPM.instance.TryGetPoolKey(entry.prefab, out string key))
+            {
+                Debug.LogWarning("WaveManager: این Prefab در EnemyPM Pool ندارد: " + entry.prefab.name, this);
+                continue;
+            }
+
+            if (!enemyTotalsByKey.ContainsKey(key))
+            {
+                enemyTotalsByKey.Add(key, 0);
+                validEnemyKeys.Add(key);
+            }
+
+            // اگر یک Prefab دوبار در Roster ثبت شده باشد، تعدادها با هم جمع می‌شوند.
+            enemyTotalsByKey[key] += entry.totalCount;
+        }
+
+        totalEnemies = 0;
+        foreach (KeyValuePair<string, int> item in enemyTotalsByKey)
+            totalEnemies += item.Value;
+
+        if (totalEnemies <= 0)
+        {
+            Debug.LogError("WaveManager: هیچ دشمن معتبری با تعداد بیشتر از صفر در Enemy Roster وجود ندارد.", this);
+            SetInfo("تعداد دشمنان معتبر نیست");
+            return false;
+        }
+
+        // تعداد موج هیچ‌وقت از تعداد کل دشمنان بیشتر نمی‌شود تا موج خالی نسازیم.
+        int maxWaves = Mathf.Clamp(maxWaveCount, 1, totalEnemies);
+        int minWaves = Mathf.Clamp(minWaveCount, 1, maxWaves);
         int waveCount = Random.Range(minWaves, maxWaves + 1);
 
-        generatedWaves.Clear();
-        totalEnemies = 0;
+        List<Dictionary<string, int>> waveAllocations = BuildWaveAllocations(waveCount);
+
+        int allocatedTotal = 0;
+        for (int i = 0; i < waveAllocations.Count; i++)
+        {
+            int waveEnemyCount = GetTotalCount(waveAllocations[i]);
+            allocatedTotal += waveEnemyCount;
+
+            Wave wave = GenerateWave(waveAllocations[i]);
+            generatedWaves.Add(wave);
+        }
+
+        if (allocatedTotal != totalEnemies)
+        {
+            Debug.LogError("WaveManager: تعداد دشمنان تقسیم‌شده با Enemy Roster برابر نیست.", this);
+            SetInfo("خطا در برنامه‌ریزی موج‌ها");
+            generatedWaves.Clear();
+            return false;
+        }
+
         spawnedEnemies = 0;
         nextSpawnPointIndex = 0;
         lastSpawnPoint = null;
         lastPattern = null;
 
-        for (int i = 0; i < waveCount; i++)
-        {
-            int minCount = Mathf.Max(1, minEnemiesPerWave);
-            int maxCount = Mathf.Max(minCount, maxEnemiesPerWave);
-            int enemyCount = Random.Range(minCount, maxCount + 1);
-
-            generatedWaves.Add(GenerateWave(enemyCount));
-            totalEnemies += enemyCount;
-        }
-
-        if (totalEnemies <= 0)
-        {
-            Debug.LogError("WaveManager: تعداد کل دشمنان صفر است.", this);
-            SetInfo("تعداد دشمنان معتبر نیست");
-            return false;
-        }
-
         MissionManager.instance.AllEnemys = totalEnemies;
         MissionManager.instance.SetEnemyUI(totalEnemies);
         hasGeneratedWaves = true;
 
-        Debug.Log("WaveManager: " + waveCount + " موج و " + totalEnemies + " دشمن برای این مرحله ساخته شد.", this);
+        Debug.Log(
+            "WaveManager: " + waveCount + " موج و " + totalEnemies +
+            " دشمن برای این مرحله برنامه‌ریزی شد. توزیع: " + distributionMode,
+            this
+        );
+
         return true;
     }
 
-    private Wave GenerateWave(int enemyCount)
+    private List<Dictionary<string, int>> BuildWaveAllocations(int waveCount)
+    {
+        List<Dictionary<string, int>> allocations = new List<Dictionary<string, int>>();
+
+        for (int i = 0; i < waveCount; i++)
+            allocations.Add(new Dictionary<string, int>());
+
+        foreach (KeyValuePair<string, int> enemy in enemyTotalsByKey)
+        {
+            int[] distributedCounts = DistributeEnemyCount(enemy.Value, waveCount);
+
+            for (int waveIndex = 0; waveIndex < waveCount; waveIndex++)
+            {
+                if (distributedCounts[waveIndex] <= 0)
+                    continue;
+
+                allocations[waveIndex][enemy.Key] = distributedCounts[waveIndex];
+            }
+        }
+
+        // حتی در حالت Random هم هیچ موجی بدون دشمن باقی نمی‌ماند.
+        EnsureEveryWaveHasEnemies(allocations);
+
+        return allocations;
+    }
+
+    private int[] DistributeEnemyCount(int count, int waveCount)
+    {
+        int[] result = new int[waveCount];
+
+        if (count <= 0 || waveCount <= 0)
+            return result;
+
+        if (distributionMode == WaveDistribution.Even)
+        {
+            int baseCount = count / waveCount;
+            int remainder = count % waveCount;
+
+            for (int i = 0; i < waveCount; i++)
+                result[i] = baseCount;
+
+            List<int> waveOrder = new List<int>();
+            for (int i = 0; i < waveCount; i++)
+                waveOrder.Add(i);
+
+            Shuffle(waveOrder);
+
+            for (int i = 0; i < remainder; i++)
+                result[waveOrder[i]]++;
+
+            return result;
+        }
+
+        // توزیع‌های وزن‌دار؛ تعداد کل حفظ می‌شود اما سهم موج‌ها متفاوت است.
+        int totalWeight = 0;
+        for (int i = 0; i < waveCount; i++)
+            totalWeight += GetDistributionWeight(i, waveCount);
+
+        for (int enemyIndex = 0; enemyIndex < count; enemyIndex++)
+        {
+            int roll = Random.Range(0, totalWeight);
+            int accumulatedWeight = 0;
+
+            for (int waveIndex = 0; waveIndex < waveCount; waveIndex++)
+            {
+                accumulatedWeight += GetDistributionWeight(waveIndex, waveCount);
+
+                if (roll < accumulatedWeight)
+                {
+                    result[waveIndex]++;
+                    break;
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private int GetDistributionWeight(int waveIndex, int waveCount)
+    {
+        switch (distributionMode)
+        {
+            case WaveDistribution.FrontLoaded:
+                return waveCount - waveIndex;
+
+            case WaveDistribution.BackLoaded:
+                return waveIndex + 1;
+
+            case WaveDistribution.Random:
+                return 1;
+
+            default:
+                return 1;
+        }
+    }
+
+    private void EnsureEveryWaveHasEnemies(List<Dictionary<string, int>> allocations)
+    {
+        for (int emptyWave = 0; emptyWave < allocations.Count; emptyWave++)
+        {
+            if (GetTotalCount(allocations[emptyWave]) > 0)
+                continue;
+
+            int donorWave = -1;
+            int donorCount = 1;
+
+            for (int i = 0; i < allocations.Count; i++)
+            {
+                int count = GetTotalCount(allocations[i]);
+
+                if (count > donorCount)
+                {
+                    donorCount = count;
+                    donorWave = i;
+                }
+            }
+
+            if (donorWave < 0)
+                continue;
+
+            List<string> donorKeys = new List<string>();
+
+            foreach (KeyValuePair<string, int> item in allocations[donorWave])
+            {
+                if (item.Value > 0)
+                    donorKeys.Add(item.Key);
+            }
+
+            if (donorKeys.Count == 0)
+                continue;
+
+            string selectedKey = donorKeys[Random.Range(0, donorKeys.Count)];
+            allocations[donorWave][selectedKey]--;
+
+            if (!allocations[emptyWave].ContainsKey(selectedKey))
+                allocations[emptyWave][selectedKey] = 0;
+
+            allocations[emptyWave][selectedKey]++;
+        }
+    }
+
+    private int GetTotalCount(Dictionary<string, int> counts)
+    {
+        int total = 0;
+
+        foreach (KeyValuePair<string, int> item in counts)
+            total += item.Value;
+
+        return total;
+    }
+
+    private Wave GenerateWave(Dictionary<string, int> enemyCounts)
     {
         Wave wave = new Wave();
         wave.delayAfterWave = Random.Range(
@@ -213,44 +436,66 @@ public class WaveManager : MonoBehaviour
             Mathf.Max(minDelayAfterWave, maxDelayAfterWave)
         );
 
-        WavePattern pattern = ChoosePattern(enemyCount);
+        WavePattern pattern = ChoosePattern(enemyCounts);
+        wave.pattern = pattern;
         lastPattern = pattern;
 
         switch (pattern)
         {
             case WavePattern.Grouped:
-                BuildGroupedWave(wave, enemyCount);
+                BuildGroupedWave(wave, enemyCounts);
                 break;
+
             case WavePattern.Mixed:
-                BuildMixedWave(wave, enemyCount);
+                BuildMixedWave(wave, enemyCounts);
                 break;
+
             case WavePattern.Alternating:
-                BuildAlternatingWave(wave, enemyCount);
+                BuildAlternatingWave(wave, enemyCounts);
                 break;
+
             case WavePattern.Burst:
-                BuildBurstWave(wave, enemyCount);
+                BuildBurstWave(wave, enemyCounts);
                 break;
+
+            case WavePattern.ProgressiveAssault:
+                BuildProgressiveAssaultWave(wave, enemyCounts);
+                break;
+
+            // سازگاری با تنظیمات قدیمی؛ در نسخه جدید RandomOrder به Mixed تبدیل می‌شود.
+            case WavePattern.RandomOrder:
             default:
-                BuildRandomWave(wave, enemyCount);
+                BuildMixedWave(wave, enemyCounts);
                 break;
         }
 
         return wave;
     }
 
-    // تا جای ممکن الگوی موج قبلی را دوباره انتخاب نمی‌کنیم.
-    private WavePattern ChoosePattern(int enemyCount)
+    // الگوهای نیازمند حداقل دو نوع دشمن یا دو دشمن را در صورت نبود شرایط حذف می‌کند.
+    private WavePattern ChoosePattern(Dictionary<string, int> enemyCounts)
     {
         List<WavePattern> candidates = new List<WavePattern>();
+        int totalCount = GetTotalCount(enemyCounts);
+        int activeTypeCount = GetActiveKeys(enemyCounts).Count;
 
         if (enabledPatterns != null)
         {
             foreach (WavePattern pattern in enabledPatterns)
             {
-                bool needsTwoEnemies = pattern == WavePattern.Mixed ||
-                                       pattern == WavePattern.Alternating;
+                if (pattern == WavePattern.RandomOrder)
+                    continue;
 
-                if (needsTwoEnemies && (validEnemyKeys.Count < 2 || enemyCount < 2))
+                bool needsTwoTypes = pattern == WavePattern.Mixed ||
+                                     pattern == WavePattern.Alternating;
+
+                bool needsMultipleEnemies = pattern == WavePattern.Burst ||
+                                            pattern == WavePattern.ProgressiveAssault;
+
+                if (needsTwoTypes && activeTypeCount < 2)
+                    continue;
+
+                if (needsMultipleEnemies && totalCount < 2)
                     continue;
 
                 if (!candidates.Contains(pattern))
@@ -259,130 +504,212 @@ public class WaveManager : MonoBehaviour
         }
 
         if (candidates.Count == 0)
-            return WavePattern.RandomOrder;
+            return WavePattern.Grouped;
 
+        // از تکرار الگوی موج قبلی تا جای ممکن جلوگیری می‌شود.
         if (candidates.Count > 1 && lastPattern.HasValue)
             candidates.Remove(lastPattern.Value);
 
         return candidates[Random.Range(0, candidates.Count)];
     }
 
-    // گروهی: مثلاً چند تانک، سپس چند BMP.
-    private void BuildGroupedWave(Wave wave, int enemyCount)
+    // Grouped: دشمنان هم‌نوع پشت سر هم و در دسته‌های جداگانه وارد می‌شوند.
+    private void BuildGroupedWave(Wave wave, Dictionary<string, int> enemyCounts)
     {
-        int maxGroups = Mathf.Min(3, Mathf.Min(enemyCount, validEnemyKeys.Count));
-        int groupCount = maxGroups > 1 ? Random.Range(1, maxGroups + 1) : 1;
+        List<string> keys = GetActiveKeys(enemyCounts);
+        Shuffle(keys);
 
-        List<string> keys = GetRandomUniqueKeys(groupCount);
-        int remaining = enemyCount;
+        int totalRemaining = GetTotalCount(enemyCounts);
 
-        for (int i = 0; i < groupCount; i++)
+        for (int i = 0; i < keys.Count; i++)
         {
-            int groupsLeft = groupCount - i;
-            int count = groupsLeft == 1
-                ? remaining
-                : Random.Range(1, remaining - groupsLeft + 2);
+            string key = keys[i];
+            int remainingOfType = enemyCounts[key];
 
-            AddGroup(wave, keys[i], count);
-            remaining -= count;
+            while (remainingOfType > 0)
+            {
+                int groupCount = Mathf.Min(maxEnemiesPerGroup, remainingOfType);
+                remainingOfType -= groupCount;
+                totalRemaining -= groupCount;
+
+                float pause = totalRemaining > 0 ? RandomGroupPause() : 0f;
+                AddGroup(wave, key, groupCount, -1f, pause);
+            }
         }
     }
 
-    // ترکیبی: چند مدل انتخاب می‌شوند و ترتیب ورودشان مخلوط می‌شود.
-    private void BuildMixedWave(Wave wave, int enemyCount)
+    // Mixed: همه انواع دشمنان با ترتیب تصادفی و درهم‌آمیخته وارد می‌شوند.
+    private void BuildMixedWave(Wave wave, Dictionary<string, int> enemyCounts)
     {
-        int maxTypes = Mathf.Min(3, validEnemyKeys.Count);
-        int typeCount = Random.Range(2, maxTypes + 1);
-        List<string> selectedKeys = GetRandomUniqueKeys(typeCount);
-        List<string> sequence = new List<string>();
+        Dictionary<string, int> remaining = new Dictionary<string, int>(enemyCounts);
+        string previousKey = null;
+        int totalRemaining = GetTotalCount(remaining);
 
-        for (int i = 0; i < selectedKeys.Count; i++)
-            sequence.Add(selectedKeys[i]);
+        while (totalRemaining > 0)
+        {
+            List<string> choices = GetActiveKeys(remaining);
 
-        while (sequence.Count < enemyCount)
-            sequence.Add(selectedKeys[Random.Range(0, selectedKeys.Count)]);
+            if (choices.Count > 1 && !string.IsNullOrEmpty(previousKey))
+                choices.Remove(previousKey);
 
-        Shuffle(sequence);
+            string key = choices[Random.Range(0, choices.Count)];
 
-        for (int i = 0; i < sequence.Count; i++)
-            AddGroup(wave, sequence[i], 1);
+            AddGroup(wave, key, 1);
+            remaining[key]--;
+            totalRemaining--;
+            previousKey = key;
+        }
     }
 
-    // متناوب: دو مدل به‌صورت یکی‌درمیان ظاهر می‌شوند.
-    private void BuildAlternatingWave(Wave wave, int enemyCount)
+    // Alternating: بین انواع دشمنان به شکل چرخشی جابه‌جا می‌شود.
+    // در صورت وجود دو نوع دشمن، ورود آن‌ها یکی‌درمیان خواهد بود.
+    private void BuildAlternatingWave(Wave wave, Dictionary<string, int> enemyCounts)
     {
-        string first = PickRandomKey();
-        string second = PickRandomKey(first);
+        Dictionary<string, int> remaining = new Dictionary<string, int>(enemyCounts);
+        List<string> keys = GetActiveKeys(remaining);
+        Shuffle(keys);
 
-        for (int i = 0; i < enemyCount; i++)
-            AddGroup(wave, i % 2 == 0 ? first : second, 1);
+        int totalRemaining = GetTotalCount(remaining);
+
+        while (totalRemaining > 0)
+        {
+            for (int i = 0; i < keys.Count; i++)
+            {
+                string key = keys[i];
+
+                if (remaining[key] <= 0)
+                    continue;
+
+                AddGroup(wave, key, 1);
+                remaining[key]--;
+                totalRemaining--;
+            }
+        }
     }
 
-    // هجوم گروهی: چند دشمن سریع می‌آیند و بعد مکث کوتاهی ایجاد می‌شود.
-    private void BuildBurstWave(Wave wave, int enemyCount)
+    // Burst: چند دشمن با فاصله بسیار کم وارد می‌شوند و سپس مکث ایجاد می‌شود.
+    private void BuildBurstWave(Wave wave, Dictionary<string, int> enemyCounts)
     {
-        int remaining = enemyCount;
+        Dictionary<string, int> remaining = new Dictionary<string, int>(enemyCounts);
+        int totalRemaining = GetTotalCount(remaining);
         string previousKey = null;
 
-        while (remaining > 0)
+        while (totalRemaining > 0)
         {
-            int count = Mathf.Min(remaining, Random.Range(2, 4));
-            string key = PickRandomKey(previousKey);
-            float pause = remaining > count
-                ? Random.Range(Mathf.Min(minBurstPause, maxBurstPause),
-                               Mathf.Max(minBurstPause, maxBurstPause))
-                : 0f;
+            List<string> choices = GetActiveKeys(remaining);
 
-            AddGroup(wave, key, count, pause);
+            if (choices.Count > 1 && !string.IsNullOrEmpty(previousKey))
+                choices.Remove(previousKey);
+
+            string key = choices[Random.Range(0, choices.Count)];
+            int available = remaining[key];
+
+            int desiredGroupSize = maxEnemiesPerGroup > 1
+                ? Random.Range(2, maxEnemiesPerGroup + 1)
+                : 1;
+
+            int groupCount = Mathf.Min(available, desiredGroupSize);
+            remaining[key] -= groupCount;
+            totalRemaining -= groupCount;
+
+            float pause = totalRemaining > 0 ? RandomGroupPause() : 0f;
+
+            AddGroup(wave, key, groupCount, burstSpawnInterval, pause);
             previousKey = key;
-            remaining -= count;
         }
     }
 
-    // تصادفی کامل: برای هر دشمن، مدل جداگانه انتخاب می‌شود.
-    private void BuildRandomWave(Wave wave, int enemyCount)
+    // Progressive Assault: گروه‌ها به‌تدریج بزرگ‌تر و فاصله ورودشان کمتر می‌شود.
+    private void BuildProgressiveAssaultWave(Wave wave, Dictionary<string, int> enemyCounts)
     {
-        for (int i = 0; i < enemyCount; i++)
-            AddGroup(wave, PickRandomKey(), 1);
+        Dictionary<string, int> remaining = new Dictionary<string, int>(enemyCounts);
+        int totalRemaining = GetTotalCount(remaining);
+        int totalInWave = totalRemaining;
+        int groupIndex = 0;
+
+        while (totalRemaining > 0)
+        {
+            int desiredGroupSize = Mathf.Min(groupIndex + 1, maxEnemiesPerGroup);
+            List<string> choices = GetKeysWithAtLeast(remaining, desiredGroupSize);
+
+            if (choices.Count == 0)
+                choices = GetActiveKeys(remaining);
+
+            string key = choices[Random.Range(0, choices.Count)];
+            int groupCount = Mathf.Min(remaining[key], desiredGroupSize);
+
+            remaining[key] -= groupCount;
+            totalRemaining -= groupCount;
+
+            float progress = Mathf.Clamp01(
+                1f - (float)totalRemaining / Mathf.Max(1, totalInWave)
+            );
+
+            float spawnInterval = Mathf.Lerp(
+                maxDelayBetweenSpawns,
+                minDelayBetweenSpawns,
+                progress
+            );
+
+            float pause = totalRemaining > 0
+                ? Mathf.Lerp(maxGroupPause, minGroupPause, progress)
+                : 0f;
+
+            AddGroup(wave, key, groupCount, spawnInterval, pause);
+            groupIndex++;
+        }
     }
 
-    private void AddGroup(Wave wave, string key, int count, float delayAfterGroup = 0f)
+    private void AddGroup(
+        Wave wave,
+        string key,
+        int count,
+        float spawnInterval = -1f,
+        float delayAfterGroup = 0f)
     {
+        if (count <= 0)
+            return;
+
         EnemyGroup group = new EnemyGroup();
         group.enemyKey = key;
         group.count = count;
+        group.spawnInterval = spawnInterval;
         group.delayAfterGroup = delayAfterGroup;
         wave.groups.Add(group);
     }
 
-    private List<string> GetRandomUniqueKeys(int count)
+    private float RandomGroupPause()
     {
-        List<string> pool = new List<string>(validEnemyKeys);
-        Shuffle(pool);
-
-        if (count < pool.Count)
-            pool.RemoveRange(count, pool.Count - count);
-
-        return pool;
+        return Random.Range(
+            Mathf.Min(minGroupPause, maxGroupPause),
+            Mathf.Max(minGroupPause, maxGroupPause)
+        );
     }
 
-    private string PickRandomKey(string except = null)
+    private List<string> GetActiveKeys(Dictionary<string, int> counts)
     {
-        if (validEnemyKeys.Count == 1)
-            return validEnemyKeys[0];
+        List<string> keys = new List<string>();
 
-        List<string> choices = new List<string>();
-
-        foreach (string key in validEnemyKeys)
+        foreach (KeyValuePair<string, int> item in counts)
         {
-            if (key != except)
-                choices.Add(key);
+            if (item.Value > 0)
+                keys.Add(item.Key);
         }
 
-        if (choices.Count == 0)
-            return validEnemyKeys[Random.Range(0, validEnemyKeys.Count)];
+        return keys;
+    }
 
-        return choices[Random.Range(0, choices.Count)];
+    private List<string> GetKeysWithAtLeast(Dictionary<string, int> counts, int minCount)
+    {
+        List<string> keys = new List<string>();
+
+        foreach (KeyValuePair<string, int> item in counts)
+        {
+            if (item.Value >= minCount)
+                keys.Add(item.Key);
+        }
+
+        return keys;
     }
 
     private void Shuffle<T>(List<T> list)
@@ -456,6 +783,14 @@ public class WaveManager : MonoBehaviour
             Wave wave = generatedWaves[w];
             bool hasSpawnedInWave = false;
 
+            Debug.Log(
+                "WaveManager: شروع موج " + (w + 1) +
+                " از " + generatedWaves.Count +
+                " | الگو: " + wave.pattern +
+                " | دشمنان: " + GetWaveSpawnCount(wave),
+                this
+            );
+
             for (int g = 0; g < wave.groups.Count; g++)
             {
                 EnemyGroup group = wave.groups[g];
@@ -467,10 +802,12 @@ public class WaveManager : MonoBehaviour
 
                     if (hasSpawnedInWave)
                     {
-                        float spawnDelay = Random.Range(
-                            Mathf.Min(minDelayBetweenSpawns, maxDelayBetweenSpawns),
-                            Mathf.Max(minDelayBetweenSpawns, maxDelayBetweenSpawns)
-                        );
+                        float spawnDelay = group.spawnInterval >= 0f
+                            ? group.spawnInterval
+                            : Random.Range(
+                                Mathf.Min(minDelayBetweenSpawns, maxDelayBetweenSpawns),
+                                Mathf.Max(minDelayBetweenSpawns, maxDelayBetweenSpawns)
+                            );
 
                         if (spawnDelay > 0f)
                             yield return new WaitForSeconds(spawnDelay);
@@ -510,6 +847,16 @@ public class WaveManager : MonoBehaviour
             if (MissionHasEnded())
                 yield break;
         }
+    }
+
+    private int GetWaveSpawnCount(Wave wave)
+    {
+        int count = 0;
+
+        foreach (EnemyGroup group in wave.groups)
+            count += group.count;
+
+        return count;
     }
 
     private bool SpawnEnemy(string key)
@@ -573,11 +920,31 @@ public class WaveManager : MonoBehaviour
 
     private void OnValidate()
     {
+        // مهاجرت خودکار Prefabهای تنظیم‌شده در نسخه قبلی به Enemy Roster جدید.
+        if ((enemyRoster == null || enemyRoster.Count == 0) &&
+            legacyAllowedEnemyPrefabs != null &&
+            legacyAllowedEnemyPrefabs.Count > 0)
+        {
+            enemyRoster = new List<EnemyRosterEntry>();
+
+            foreach (GameObject prefab in legacyAllowedEnemyPrefabs)
+            {
+                if (prefab == null)
+                    continue;
+
+                enemyRoster.Add(new EnemyRosterEntry
+                {
+                    prefab = prefab,
+                    totalCount = 0
+                });
+            }
+        }
+
         minWaveCount = Mathf.Max(1, minWaveCount);
         maxWaveCount = Mathf.Max(minWaveCount, maxWaveCount);
 
-        minEnemiesPerWave = Mathf.Max(1, minEnemiesPerWave);
-        maxEnemiesPerWave = Mathf.Max(minEnemiesPerWave, maxEnemiesPerWave);
+        maxEnemiesPerGroup = Mathf.Max(1, maxEnemiesPerGroup);
+        burstSpawnInterval = Mathf.Max(0f, burstSpawnInterval);
 
         minDelayBetweenSpawns = Mathf.Max(0f, minDelayBetweenSpawns);
         maxDelayBetweenSpawns = Mathf.Max(minDelayBetweenSpawns, maxDelayBetweenSpawns);
@@ -585,8 +952,27 @@ public class WaveManager : MonoBehaviour
         minDelayAfterWave = Mathf.Max(0f, minDelayAfterWave);
         maxDelayAfterWave = Mathf.Max(minDelayAfterWave, maxDelayAfterWave);
 
-        minBurstPause = Mathf.Max(0f, minBurstPause);
-        maxBurstPause = Mathf.Max(minBurstPause, maxBurstPause);
+        minGroupPause = Mathf.Max(0f, minGroupPause);
+        maxGroupPause = Mathf.Max(minGroupPause, maxGroupPause);
         firstWaveDelay = Mathf.Max(0f, firstWaveDelay);
+
+        if (enemyRoster != null)
+        {
+            foreach (EnemyRosterEntry entry in enemyRoster)
+            {
+                if (entry != null)
+                    entry.totalCount = Mathf.Max(0, entry.totalCount);
+            }
+        }
+
+        // الگوی RandomOrder در نسخه جدید با Mixed جایگزین شده است.
+        // ProgressiveAssault نیز به فهرست الگوهای نسخه‌های قبلی اضافه می‌شود.
+        if (enabledPatterns != null && enabledPatterns.Contains(WavePattern.RandomOrder))
+        {
+            enabledPatterns.RemoveAll(pattern => pattern == WavePattern.RandomOrder);
+
+            if (!enabledPatterns.Contains(WavePattern.ProgressiveAssault))
+                enabledPatterns.Add(WavePattern.ProgressiveAssault);
+        }
     }
 }
