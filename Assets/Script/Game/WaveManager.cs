@@ -74,6 +74,7 @@ public class WaveManager : MonoBehaviour
     [Min(1)] [SerializeField] private int maxWaveCount = 4;
 
     [Header("نحوه توزیع دشمنان بین موج‌ها")]
+    [Tooltip("با ۸ دشمن و ۴ موج: Even = 2/2/2/2، Front Loaded = 3/2/2/1، Back Loaded = 1/2/2/3 و Random = توزیع نامتعادل تصادفی. برنامه نهایی هنگام فشردن دکمه شروع تولید می‌شود.")]
     [SerializeField] private WaveDistribution distributionMode = WaveDistribution.Even;
 
     [Header("الگوهای مجاز حمله")]
@@ -177,7 +178,7 @@ public class WaveManager : MonoBehaviour
         while (EnemyPM.instance == null || !EnemyPM.instance.IsReady)
             yield return null;
 
-        if (!GenerateWaves())
+        if (!GenerateWaves(false))
             yield break;
 
         yield return new WaitForSeconds(2f);
@@ -188,7 +189,7 @@ public class WaveManager : MonoBehaviour
     }
 
     // تعداد کل هر نوع دشمن از Enemy Roster خوانده می‌شود و بین موج‌ها تقسیم می‌شود.
-    private bool GenerateWaves()
+    private bool GenerateWaves(bool logPlan)
     {
         hasGeneratedWaves = false;
         validEnemyKeys.Clear();
@@ -268,11 +269,8 @@ public class WaveManager : MonoBehaviour
         MissionManager.instance.SetEnemyUI(totalEnemies);
         hasGeneratedWaves = true;
 
-        Debug.Log(
-            "WaveManager: " + waveCount + " موج و " + totalEnemies +
-            " دشمن برای این مرحله برنامه‌ریزی شد. توزیع: " + distributionMode,
-            this
-        );
+        if (logPlan)
+            LogGeneratedWavePlan(waveCount);
 
         return true;
     }
@@ -310,67 +308,161 @@ public class WaveManager : MonoBehaviour
         if (count <= 0 || waveCount <= 0)
             return result;
 
-        if (distributionMode == WaveDistribution.Even)
+        switch (distributionMode)
         {
-            int baseCount = count / waveCount;
-            int remainder = count % waveCount;
+            case WaveDistribution.Even:
+                DistributeEvenly(count, result);
+                break;
+
+            case WaveDistribution.FrontLoaded:
+                DistributeByWeight(count, result, true);
+                break;
+
+            case WaveDistribution.BackLoaded:
+                DistributeByWeight(count, result, false);
+                break;
+
+            case WaveDistribution.Random:
+                DistributeRandomly(count, result);
+                break;
+        }
+
+        return result;
+    }
+
+    // تقسیم متعادل؛ اختلاف تعداد موج‌ها حداکثر یک دشمن خواهد بود.
+    private void DistributeEvenly(int count, int[] result)
+    {
+        int baseCount = count / result.Length;
+        int remainder = count % result.Length;
+
+        for (int i = 0; i < result.Length; i++)
+            result[i] = baseCount;
+
+        List<int> waveOrder = new List<int>();
+        for (int i = 0; i < result.Length; i++)
+            waveOrder.Add(i);
+
+        Shuffle(waveOrder);
+
+        for (int i = 0; i < remainder; i++)
+            result[waveOrder[i]]++;
+    }
+
+    // تخصیص وزن‌دار قطعی با روش Largest Remainder.
+    // Front Loaded سهم بیشتری به موج‌های اول و Back Loaded به موج‌های آخر می‌دهد.
+    private void DistributeByWeight(int count, int[] result, bool frontLoaded)
+    {
+        int waveCount = result.Length;
+        int totalWeight = waveCount * (waveCount + 1) / 2;
+        double[] fractionalParts = new double[waveCount];
+        int allocated = 0;
+
+        for (int i = 0; i < waveCount; i++)
+        {
+            int weight = frontLoaded ? waveCount - i : i + 1;
+            double exactShare = (double)count * weight / totalWeight;
+            int wholeShare = Mathf.FloorToInt((float)exactShare);
+
+            result[i] = wholeShare;
+            fractionalParts[i] = exactShare - wholeShare;
+            allocated += wholeShare;
+        }
+
+        // باقیمانده‌ها بر اساس بزرگ‌ترین بخش اعشاری تخصیص داده می‌شوند.
+        while (allocated < count)
+        {
+            int bestIndex = -1;
+            double bestFraction = -1d;
 
             for (int i = 0; i < waveCount; i++)
-                result[i] = baseCount;
+            {
+                bool betterFraction = fractionalParts[i] > bestFraction;
+                bool sameFractionBetterTie =
+                    System.Math.Abs(fractionalParts[i] - bestFraction) < 0.000001d &&
+                    (bestIndex < 0 || (frontLoaded ? i < bestIndex : i > bestIndex));
 
+                if (betterFraction || sameFractionBetterTie)
+                {
+                    bestFraction = fractionalParts[i];
+                    bestIndex = i;
+                }
+            }
+
+            if (bestIndex < 0)
+                break;
+
+            result[bestIndex]++;
+            fractionalParts[bestIndex] = -1d;
+            allocated++;
+        }
+    }
+
+    // توزیع Random با سهم اولیه یک دشمن برای هر موج (در صورت امکان)،
+    // سپس باقی دشمنان به شکل تصادفی پخش می‌شوند.
+    private void DistributeRandomly(int count, int[] result)
+    {
+        int waveCount = result.Length;
+
+        if (count < waveCount)
+        {
             List<int> waveOrder = new List<int>();
             for (int i = 0; i < waveCount; i++)
                 waveOrder.Add(i);
 
             Shuffle(waveOrder);
 
-            for (int i = 0; i < remainder; i++)
-                result[waveOrder[i]]++;
+            for (int i = 0; i < count; i++)
+                result[waveOrder[i]] = 1;
 
-            return result;
+            return;
         }
 
-        // توزیع‌های وزن‌دار؛ تعداد کل حفظ می‌شود اما سهم موج‌ها متفاوت است.
-        int totalWeight = 0;
         for (int i = 0; i < waveCount; i++)
-            totalWeight += GetDistributionWeight(i, waveCount);
+            result[i] = 1;
 
-        for (int enemyIndex = 0; enemyIndex < count; enemyIndex++)
+        int remaining = count - waveCount;
+
+        for (int i = 0; i < remaining; i++)
+            result[Random.Range(0, waveCount)]++;
+
+        // وقتی امکان توزیع نامتعادل وجود دارد، Random نباید اتفاقاً
+        // دقیقاً همان خروجی Even را نمایش دهد.
+        if (remaining > 0 && AreWaveCountsEqual(result))
         {
-            int roll = Random.Range(0, totalWeight);
-            int accumulatedWeight = 0;
-
-            for (int waveIndex = 0; waveIndex < waveCount; waveIndex++)
+            List<int> donors = new List<int>();
+            for (int i = 0; i < waveCount; i++)
             {
-                accumulatedWeight += GetDistributionWeight(waveIndex, waveCount);
+                if (result[i] > 1)
+                    donors.Add(i);
+            }
 
-                if (roll < accumulatedWeight)
-                {
-                    result[waveIndex]++;
-                    break;
-                }
+            if (donors.Count > 0 && waveCount > 1)
+            {
+                int donor = donors[Random.Range(0, donors.Count)];
+                int receiver = Random.Range(0, waveCount - 1);
+
+                if (receiver >= donor)
+                    receiver++;
+
+                result[donor]--;
+                result[receiver]++;
             }
         }
-
-        return result;
     }
 
-    private int GetDistributionWeight(int waveIndex, int waveCount)
+    private bool AreWaveCountsEqual(int[] counts)
     {
-        switch (distributionMode)
+        if (counts == null || counts.Length < 2)
+            return true;
+
+        for (int i = 1; i < counts.Length; i++)
         {
-            case WaveDistribution.FrontLoaded:
-                return waveCount - waveIndex;
-
-            case WaveDistribution.BackLoaded:
-                return waveIndex + 1;
-
-            case WaveDistribution.Random:
-                return 1;
-
-            default:
-                return 1;
+            if (counts[i] != counts[0])
+                return false;
         }
+
+        return true;
     }
 
     private void EnsureEveryWaveHasEnemies(List<Dictionary<string, int>> allocations)
@@ -752,8 +844,16 @@ public class WaveManager : MonoBehaviour
 
     private void OnStartPressed()
     {
-        if (hasStarted || !hasGeneratedWaves)
+        if (hasStarted)
             return;
+
+        // برنامه حمله هنگام فشردن شروع دوباره ساخته می‌شود تا آخرین تنظیمات
+        // Inspector (از جمله Distribution Mode) حتماً در همین اجرا اعمال شود.
+        if (!GenerateWaves(true))
+        {
+            startButton.interactable = true;
+            return;
+        }
 
         hasStarted = true;
         startButton.interactable = false;
@@ -846,6 +946,45 @@ public class WaveManager : MonoBehaviour
 
             if (MissionHasEnded())
                 yield break;
+        }
+    }
+
+    private void LogGeneratedWavePlan(int waveCount)
+    {
+        Debug.Log(
+            "WaveManager: " + waveCount + " موج، " + totalEnemies +
+            " دشمن | نحوه توزیع: " + distributionMode,
+            this
+        );
+
+        for (int i = 0; i < generatedWaves.Count; i++)
+        {
+            Wave wave = generatedWaves[i];
+            Dictionary<string, int> counts = new Dictionary<string, int>();
+
+            foreach (EnemyGroup group in wave.groups)
+            {
+                if (!counts.ContainsKey(group.enemyKey))
+                    counts[group.enemyKey] = 0;
+
+                counts[group.enemyKey] += group.count;
+            }
+
+            string composition = "";
+            foreach (KeyValuePair<string, int> item in counts)
+            {
+                if (composition.Length > 0)
+                    composition += " | ";
+
+                composition += item.Key + " x " + item.Value;
+            }
+
+            Debug.Log(
+                "WaveManager: موج " + (i + 1) + "/" + waveCount +
+                " | " + wave.pattern +
+                " | " + GetWaveSpawnCount(wave) + " دشمن: " + composition,
+                this
+            );
         }
     }
 
