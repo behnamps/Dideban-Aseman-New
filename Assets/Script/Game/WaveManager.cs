@@ -411,9 +411,6 @@ public class WaveManager : MonoBehaviour
             string selectedKey = donorKeys[Random.Range(0, donorKeys.Count)];
             allocations[donorWave][selectedKey]--;
 
-            if (!allocations.Contains(allocations[emptyWave]))
-                allocations[emptyWave] = new Dictionary<string, int>();
-
             if (!allocations[emptyWave].ContainsKey(selectedKey))
                 allocations[emptyWave][selectedKey] = 0;
 
@@ -627,6 +624,7 @@ public class WaveManager : MonoBehaviour
     {
         Dictionary<string, int> remaining = new Dictionary<string, int>(enemyCounts);
         int totalRemaining = GetTotalCount(remaining);
+        int totalInWave = totalRemaining;
         int groupIndex = 0;
 
         while (totalRemaining > 0)
@@ -644,7 +642,7 @@ public class WaveManager : MonoBehaviour
             totalRemaining -= groupCount;
 
             float progress = Mathf.Clamp01(
-                (float)groupIndex / Mathf.Max(1, totalRemaining + groupIndex)
+                1f - (float)totalRemaining / Mathf.Max(1, totalInWave)
             );
 
             float spawnInterval = Mathf.Lerp(
