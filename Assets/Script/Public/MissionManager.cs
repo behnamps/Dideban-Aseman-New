@@ -125,10 +125,28 @@ public class MissionManager : MonoBehaviour
             Victory.instance.ShowRoundResult(won);
         }
 
-        if (!won && noAmmo && noAmmoPanel != null)
-            noAmmoPanel.SetActive(true);
+        if (won)
+        {
+            // اگر آخرین پرتابه آخرین دشمن را از بین برد، هشدار اتمام مهمات دیگر لازم نیست.
+            if (noAmmoPanel != null)
+                noAmmoPanel.SetActive(false);
+        }
+        else if (noAmmo)
+        {
+            ShowNoAmmoWarning();
+        }
 
         StartCoroutine(ShowResultPanel(won, noAmmo));
+    }
+
+    // نمایش فوری هشدار به محض مصرف آخرین مهمات؛
+    // پایان واقعی مرحله همچنان تا تعیین تکلیف پرتابه‌های در حال پرواز صبر می‌کند.
+    public void ShowNoAmmoWarning()
+    {
+        if (gameEnded || noAmmoPanel == null)
+            return;
+
+        noAmmoPanel.SetActive(true);
     }
 
     // ---------------------------------------------------------
