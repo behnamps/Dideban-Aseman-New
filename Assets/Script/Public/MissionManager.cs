@@ -125,15 +125,15 @@ public class MissionManager : MonoBehaviour
             Victory.instance.ShowRoundResult(won);
         }
 
-        if (won)
+        if (!won && noAmmo && noAmmoPanel != null)
         {
-            // اگر آخرین پرتابه آخرین دشمن را از بین برد، هشدار اتمام مهمات دیگر لازم نیست.
-            if (noAmmoPanel != null)
-                noAmmoPanel.SetActive(false);
+            noAmmoPanel.SetActive(true);
         }
-        else if (noAmmo)
+        else if (noAmmoPanel != null)
         {
-            ShowNoAmmoWarning();
+            // اگر آخرین پرتابه آخرین دشمن را از بین برد یا علت شکست چیز دیگری بود،
+            // هشدار اتمام مهمات باید بسته شود.
+            noAmmoPanel.SetActive(false);
         }
 
         StartCoroutine(ShowResultPanel(won, noAmmo));
