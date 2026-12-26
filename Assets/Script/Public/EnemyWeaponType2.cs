@@ -13,18 +13,23 @@ public class EnemyWeaponType2 : MonoBehaviour
     public float fireRate;
 
     private Enemy myDamageread;
-    private NewLoader newLoader;
 
     private void Start()
     {
 
-        var data = NewLoader.i.GetData(enemyType);
+        if (NewLoader.i == null)
+        {
+            Debug.LogError("EnemyWeaponType2: NewLoader is missing from this scene.", this);
+            return;
+        }
+
+        EnemyProfile data = NewLoader.i.GetData(enemyType);
         if (data == null) return;
 
         //InstansValues
-        distanceRange = data.Range;
-        bulletSpeed = data.Bullet_Speed;
-        fireRate = data.Fire_Rate;
+        distanceRange = data.range;
+        bulletSpeed = data.bulletSpeed;
+        fireRate = data.fireRate;
 
         myDamageread = GetComponentInParent<Enemy>();
 
