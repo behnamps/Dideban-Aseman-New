@@ -66,12 +66,18 @@ public class Enemy : MonoBehaviour
     {
         yield return new WaitForSeconds(0.5f);
 
-        var data = NewLoader.i.GetData(enemyType);
+        if (NewLoader.i == null)
+        {
+            Debug.LogError("Enemy: NewLoader is missing from this scene.", this);
+            yield break;
+        }
+
+        EnemyProfile data = NewLoader.i.GetData(enemyType);
         if (data == null) yield break;
 
         maxHp = data.health;
         damage = data.damage;
-        goldReward = data.gold_reward;
+        goldReward = data.goldReward;
 
         hp = maxHp;
         UpdateHealthBar();
