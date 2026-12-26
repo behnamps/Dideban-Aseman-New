@@ -1,6 +1,6 @@
-﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public enum EnemyType
 {
@@ -11,12 +11,42 @@ public enum EnemyType
     Suicide_Car,
     Suicide_Jeep,
     Hamvi
-
 }
 
 public class NewLoader : MonoBehaviour
 {
     public static NewLoader i { get; private set; }
+
+    [Header("پروفایل‌های دشمن")]
+    [SerializeField] private List<EnemyProfile> enemyProfiles = new List<EnemyProfile>();
+
+    // برای حفظ اطلاعات صحنه‌های قدیمی نگه داشته شده است.
+    // NewLoader هنگام اجرا، این داده‌ها را به پروفایل موقت تبدیل می‌کند.
+    // با قرار دادن EnemyProfile در فهرست بالا، پروفایل جدید اولویت خواهد داشت.
+    [System.Serializable]
+    public class EnemyLoaderType
+    {
+        public string name;
+        public EnemyType type;
+        public float health;
+        public float damage;
+        public int gold_reward;
+        public float Range;
+        public float Bullet_Speed;
+        public float Fire_Rate;
+    }
+
+    [FormerlySerializedAs("enemyLoader")]
+    [SerializeField, HideInInspector]
+    private List<EnemyLoaderType> legacyEnemyLoader = new List<EnemyLoaderType>();
+
+    private readonly Dictionary<EnemyType, EnemyProfile> profileLookup =
+        new Dictionary<EnemyType, EnemyProfile>();
+
+    private readonly List<EnemyProfile> legacyRuntimeProfiles =
+        new List<EnemyProfile>();
+
+    private bool profilesBuilt;
 
     private void Awake()
     {
@@ -32,33 +62,97 @@ public class NewLoader : MonoBehaviour
         }
 
         i = this;
+        BuildProfileLookup();
     }
 
-    [System.Serializable]
-    public class EnemyLoaderType
+    private void OnDestroy()
     {
-        public string name;
-        public EnemyType type;   // به جای string tag
-        public float health;
-        public float damage;
-        public int gold_reward;
-        public float Range;
-        public float Bullet_Speed;
-        public float Fire_Rate;
-    }
+        if (i == this)
+            i = null;
 
-    public List<EnemyLoaderType> enemyLoader = new List<EnemyLoaderType>();
-
-    // پیدا کردن دیتا بر اساس اینام
-    public EnemyLoaderType GetData(EnemyType type)
-    {
-        for (int i = 0; i < enemyLoader.Count; i++)
+        for (int index = 0; index < legacyRuntimeProfiles.Count; index++)
         {
-            if (enemyLoader[i].type == type)
-                return enemyLoader[i];
+            EnemyProfile profile = legacyRuntimeProfiles[index];
+
+            if (profile == null)
+                continue;
+
+            if (Application.isPlaying)
+                Destroy(profile);
+            else
+                DestroyImmediate(profile);
         }
 
-        Debug.LogWarning("No loader data found for enemy type: " + type);
+        legacyRuntimeProfiles.Clear();
+    }
+
+    // اطلاعات دشمن را بر اساس نوع آن از پروفایل ScriptableObject می‌گیرد.
+    public EnemyProfile GetData(EnemyType type)
+    {
+        if (!profilesBuilt)
+            BuildProfileLookup();
+
+        if (profileLookup.TryGetValue(type, out EnemyProfile profile))
+            return profile;
+
+        Debug.LogWarning("No enemy profile found for type: " + type, this);
         return null;
+    }
+
+    private void BuildProfileLookup()
+    {
+        profileLookup.Clear();
+        profilesBuilt = true;
+
+        // ابتدا پروفایل‌های واقعی پروژه ثبت می‌شوند.
+        if (enemyProfiles != null)
+        {
+            for (int index = 0; index < enemyProfiles.Count; index++)
+            {
+                EnemyProfile profile = enemyProfiles[index];
+
+                if (profile == null)
+                    continue;
+
+                if (profileLookup.ContainsKey(profile.type))
+                {
+                    Debug.LogWarning(
+                        "NewLoader: More than one profile is assigned for enemy type " +
+                        profile.type + ". The first profile will be used.",
+                        this
+                    );
+                    continue;
+                }
+
+                profileLookup.Add(profile.type, profile);
+            }
+        }
+
+        // سازگاری با صحنه‌های قدیمی: داده‌های ذخیره‌شده قبلی حذف نمی‌شوند.
+        // فقط برای نوع‌هایی استفاده می‌شوند که هنوز پروفایل جدیدی ندارند.
+        if (legacyEnemyLoader == null)
+            return;
+
+        for (int index = 0; index < legacyEnemyLoader.Count; index++)
+        {
+            EnemyLoaderType oldData = legacyEnemyLoader[index];
+
+            if (oldData == null || profileLookup.ContainsKey(oldData.type))
+                continue;
+
+            EnemyProfile runtimeProfile = ScriptableObject.CreateInstance<EnemyProfile>();
+            runtimeProfile.hideFlags = HideFlags.DontSave;
+            runtimeProfile.type = oldData.type;
+            runtimeProfile.displayName = oldData.name;
+            runtimeProfile.health = oldData.health;
+            runtimeProfile.damage = oldData.damage;
+            runtimeProfile.goldReward = oldData.gold_reward;
+            runtimeProfile.range = oldData.Range;
+            runtimeProfile.bulletSpeed = oldData.Bullet_Speed;
+            runtimeProfile.fireRate = oldData.Fire_Rate;
+
+            legacyRuntimeProfiles.Add(runtimeProfile);
+            profileLookup.Add(runtimeProfile.type, runtimeProfile);
+        }
     }
 }
