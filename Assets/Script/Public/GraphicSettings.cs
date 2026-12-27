@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.PostProcessing;
 
 public class GraphicSettings : MonoBehaviour
@@ -6,7 +7,9 @@ public class GraphicSettings : MonoBehaviour
     public const string Key = "Graphic";
     public const string DefaultLevel = "Medium";
 
-    private const float TargetDpi = 400f;
+    private const float HighRenderScale = 1.00f;
+    private const float MediumRenderScale = 0.85f;
+    private const float LowRenderScale = 0.70f;
 
     private void Start()
     {
@@ -14,13 +17,6 @@ public class GraphicSettings : MonoBehaviour
         Application.targetFrameRate = 60;
 
         ApplyGraphic(GetSavedLevel());
-
-//        Debug.Log(
-//    $"Native: {Display.main.systemWidth}x{Display.main.systemHeight}\n" +
-//    $"Rendering: {Display.main.renderingWidth}x{Display.main.renderingHeight}\n" +
-//    $"DPI: {Screen.dpi}\n" +
-//    $"Factor: {QualitySettings.resolutionScalingFixedDPIFactor}"
-//);
     }
 
     public static string GetSavedLevel()
@@ -30,65 +26,72 @@ public class GraphicSettings : MonoBehaviour
 
     public static void ApplyGraphic(string level)
     {
-        int targetResolution = 1280;
-
-        PostProcessLayer.Antialiasing aa =
-            PostProcessLayer.Antialiasing.FastApproximateAntialiasing;
+        float renderScale;
+        PostProcessLayer.Antialiasing aa;
 
         switch (level)
         {
             case "High":
-                targetResolution = 1920;
+                renderScale = HighRenderScale;
                 aa = PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing;
                 break;
 
             case "Low":
-                targetResolution = 1280;
+                renderScale = LowRenderScale;
                 aa = PostProcessLayer.Antialiasing.None;
                 break;
 
             default:
-                targetResolution = 1280;
+                level = DefaultLevel;
+                renderScale = MediumRenderScale;
                 aa = PostProcessLayer.Antialiasing.FastApproximateAntialiasing;
                 break;
         }
 
         QualitySettings.antiAliasing = 0;
 
-        ApplyRenderResolution(targetResolution);
+        ApplyRenderScale(renderScale);
         ApplyPostAA(aa);
 
         Debug.Log("Graphic Applied: " + level);
     }
 
-    // تنظیم رزولوشن رندر با حفظ نسبت تصویر گوشی
-    public static void ApplyRenderResolution(int targetLongSide)
+    private static void ApplyRenderScale(float scale)
     {
+        Camera cam = Camera.main;
+
+        bool supported = SystemInfo.supportsDynamicResolution;
+
 #if UNITY_ANDROID
-
-        int width = Display.main.systemWidth;
-        int height = Display.main.systemHeight;
-
-        int maxSide = Mathf.Max(width, height);
-
-        if (maxSide <= 0)
-            return;
-
-        float scale = Mathf.Min(1f, (float)targetLongSide / maxSide);
-
-        float dpi = Screen.dpi;
-
-        if (dpi <= 0)
-            dpi = TargetDpi;
-
-        float factor = scale * dpi / TargetDpi;
-
-        QualitySettings.resolutionScalingFixedDPIFactor =
-            Mathf.Clamp(factor, 0.1f, 3f);
-
-        Debug.Log("Render Scale: " + factor);
-
+        supported = supported &&
+                    SystemInfo.graphicsDeviceType == GraphicsDeviceType.Vulkan;
 #endif
+
+        if (cam == null)
+        {
+            ScalableBufferManager.ResizeBuffers(1f, 1f);
+            Debug.LogWarning("Graphic Settings: Main Camera was not found. Render scale reset to 100%.");
+            return;
+        }
+
+        cam.allowDynamicResolution = supported;
+
+        if (!supported)
+        {
+            ScalableBufferManager.ResizeBuffers(1f, 1f);
+            Debug.LogWarning(
+                "Graphic Settings: Dynamic Resolution is not supported by the current device/API. " +
+                "Rendering remains at native resolution."
+            );
+            return;
+        }
+
+        ScalableBufferManager.ResizeBuffers(scale, scale);
+
+        Debug.Log(
+            "Graphic Render Scale: " + scale +
+            " | Graphics API: " + SystemInfo.graphicsDeviceType
+        );
     }
 
     private static void ApplyPostAA(PostProcessLayer.Antialiasing mode)
