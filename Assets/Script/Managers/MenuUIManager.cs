@@ -1,7 +1,6 @@
 using TMPro;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 // مدیر رابط کاربری منوی اصلی
@@ -369,7 +368,16 @@ public class MenuUIManager : MonoBehaviour
         // جلوگیری از کلیک دوباره (که دوبار سکه کم نشود)
         mainButton.interactable = false;
 
-        SceneManager.LoadScene(info.sceneName);
+        // بارگذاری از مسیر LoadingScene تا پنل لودینگ نمایش داده شود.
+        if (LoadingScene.instance != null)
+        {
+            LoadingScene.instance.LoadNewScene(info.sceneName);
+        }
+        else
+        {
+            Debug.LogError("LoadingScene در صحنه Hub فعال نیست یا Instance آن ساخته نشده است.");
+            mainButton.interactable = true;
+        }
     }
 
     private void OpenShop()
