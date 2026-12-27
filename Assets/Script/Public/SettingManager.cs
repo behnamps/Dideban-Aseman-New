@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.UI;
 
@@ -24,9 +24,6 @@ public class SettingManager : MonoBehaviour
     {
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = 60;
-
-        // رزولوشن رندر منو
-        GraphicSettings.ApplyRenderResolution(1280);
     }
 
     private void Start()
@@ -36,6 +33,8 @@ public class SettingManager : MonoBehaviour
         toggleHG.SetIsOnWithoutNotify(level == "High");
         toggleLG.SetIsOnWithoutNotify(level == "Low");
         toggleMG.SetIsOnWithoutNotify(level != "High" && level != "Low");
+
+        GraphicSettings.ApplyGraphic(level);
 
         bool soundEnabled = PlayerPrefs.GetInt("ActiveSound", 0) == 0;
 
@@ -81,7 +80,7 @@ public class SettingManager : MonoBehaviour
         SecurePrefs.Save();
     }
 
-    // مهاجرت یک‌باره‌ی تنظیم حساسیت قدیمی از PlayerPrefs به SecurePrefs.
+    // One-time migration of the old sensitivity setting to SecurePrefs.
     private float LoadSensitivity()
     {
         const string key = "GameSensitivity";
@@ -114,6 +113,7 @@ public class SettingManager : MonoBehaviour
     {
         PlayerPrefs.SetString(GraphicSettings.Key, level);
         PlayerPrefs.Save();
+        GraphicSettings.ApplyGraphic(level);
     }
 
     public void ToggleHighGraphic(bool value)
