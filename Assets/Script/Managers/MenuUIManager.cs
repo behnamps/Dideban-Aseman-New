@@ -68,6 +68,9 @@ public class MenuUIManager : MonoBehaviour
     // مرحله‌ای که الان پنجره‌اش باز است (-1 یعنی هیچ)
     private int currentLevel = -1;
 
+    // رنگ اصلی دکمه‌های انتخاب مأموریت برای بازگرداندن ظاهر مراحل آزاد
+    private ColorBlock[] missionSelectionDefaultColors;
+
     // ------------------------------------------------------------
     // ثبت و حذف گوش‌دادن به تغییرات داده
     // ------------------------------------------------------------
@@ -99,6 +102,7 @@ public class MenuUIManager : MonoBehaviour
         if (shopPanel != null) shopPanel.SetActive(false);
 
         RefreshTopBar();
+        CacheMissionSelectionButtonColors();
         RefreshMissionSelectionButtons();
     }
 
@@ -187,7 +191,22 @@ public class MenuUIManager : MonoBehaviour
         return LevelState.Open;
     }
 
-    // به‌روز کردن فعال/غیرفعال بودن دکمه‌های انتخاب مأموریت
+    // رنگ اولیه‌ی دکمه‌ها ذخیره می‌شود تا بعد از باز شدن مرحله، ظاهر اصلی برگردد.
+    private void CacheMissionSelectionButtonColors()
+    {
+        if (missionSelectionButtons == null)
+            return;
+
+        missionSelectionDefaultColors = new ColorBlock[missionSelectionButtons.Length];
+
+        for (int i = 0; i < missionSelectionButtons.Length; i++)
+        {
+            if (missionSelectionButtons[i] != null)
+                missionSelectionDefaultColors[i] = missionSelectionButtons[i].colors;
+        }
+    }
+
+    // دکمه‌های همه‌ی مراحل فعال‌اند؛ مراحل قفل‌شده فقط ظاهر خاکستری‌تری دارند.
     // ترتیب این آرایه باید با آرایه‌ی levels یکسان باشد.
     private void RefreshMissionSelectionButtons()
     {
@@ -195,6 +214,7 @@ public class MenuUIManager : MonoBehaviour
             return;
 
         int count = Mathf.Min(missionSelectionButtons.Length, levels.Length);
+        Color grayTint = new Color(0.72f, 0.72f, 0.72f, 1f);
 
         for (int i = 0; i < count; i++)
         {
@@ -204,9 +224,25 @@ public class MenuUIManager : MonoBehaviour
             if (button == null || info == null)
                 continue;
 
-            // مراحل قفل‌شده با امتیاز خاکستری و غیرقابل کلیک می‌شوند.
-            // مراحل قابل خرید همچنان فعال می‌مانند تا بازیکن جزئیات خرید را ببیند.
-            button.interactable = GetState(info) != LevelState.LockedByScore;
+            // حتی مرحله‌ی قفل‌شده هم باید باز شود تا شرایط آن نمایش داده شود.
+            button.interactable = true;
+
+            if (missionSelectionDefaultColors == null || i >= missionSelectionDefaultColors.Length)
+                continue;
+
+            ColorBlock colors = missionSelectionDefaultColors[i];
+
+            if (GetState(info) == LevelState.LockedByScore)
+            {
+                colors.normalColor *= grayTint;
+                colors.highlightedColor *= grayTint;
+                colors.pressedColor *= grayTint;
+                colors.selectedColor *= grayTint;
+                colors.disabledColor *= grayTint;
+            }
+
+            // برای مراحل آزاد/قابل خرید، رنگ اصلی دکمه حفظ می‌شود.
+            button.colors = colors;
         }
     }
 
