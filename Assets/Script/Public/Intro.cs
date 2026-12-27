@@ -1,10 +1,10 @@
 ﻿using UnityEngine;
-using UnityEngine.UI;
+using TMPro;
 
 public class Intro : MonoBehaviour
 {
     [Header("نمایش ورژن بازی")]
-    [SerializeField] private Text versionText;
+    [SerializeField] private TMP_Text versionText;
 
     private void Awake()
     {
