@@ -40,6 +40,9 @@ public class MenuUIManager : MonoBehaviour
     public TMP_Text goldText;
     public TMP_Text scoreText;
 
+    [Header("پنل انتخاب شش مأموریت")]
+    public GameObject missionSelectionPanel; // پنلی که شش دکمه‌ی انتخاب مأموریت داخل آن است
+
     [Header("پنجره‌ی مأموریت")]
     public GameObject missionPanel;
     public TMP_Text missionTitleText;
@@ -122,9 +125,9 @@ public class MenuUIManager : MonoBehaviour
         // پاپ‌آپ قوانین از مرحله‌ی قبلی باز نماند
         if (rulesPanel != null) rulesPanel.SetActive(false);
 
-        // پنل انتخاب مأموریت‌ها هنگام نمایش جزئیات مخفی شود.
-        if (GameManager.instance != null && GameManager.instance.mainPanel != null)
-            GameManager.instance.mainPanel.SetActive(false);
+        // پنل انتخاب مأموریت‌ها مخفی شود.
+        if (missionSelectionPanel != null)
+            missionSelectionPanel.SetActive(false);
 
         missionPanel.SetActive(true);
         RefreshMissionPanel();
@@ -136,9 +139,9 @@ public class MenuUIManager : MonoBehaviour
         if (rulesPanel != null) rulesPanel.SetActive(false);
         missionPanel.SetActive(false);
 
-        // با بستن جزئیات، پنل انتخاب مأموریت‌ها دوباره نمایش داده شود.
-        if (GameManager.instance != null && GameManager.instance.mainPanel != null)
-            GameManager.instance.mainPanel.SetActive(true);
+        // پنل انتخاب مأموریت‌ها دوباره نمایش داده شود.
+        if (missionSelectionPanel != null)
+            missionSelectionPanel.SetActive(true);
     }
 
     // باز و بسته کردن پاپ‌آپ قوانین
