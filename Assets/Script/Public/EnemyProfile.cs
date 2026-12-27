@@ -7,7 +7,6 @@ using UnityEngine;
 )]
 public class EnemyProfile : ScriptableObject
 {
-    public string name;
     public EnemyType type;
     public float health;
     public float damage;

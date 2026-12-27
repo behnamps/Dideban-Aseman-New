@@ -123,9 +123,11 @@ public class StoryManager : MonoBehaviour
             // اتصال کلیک کارت
             StoryData selectedStory = story;
 
-            cardButton.onClick.AddListener(
-                () => OpenStoryOrBuy(selectedStory)
-            );
+            cardButton.onClick.AddListener(() =>
+            {
+                OpenStoryOrBuy(selectedStory);
+                BuyProcessEffect.instance.CloseEffectAudio();
+            });
         }
     }
 

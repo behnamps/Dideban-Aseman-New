@@ -69,6 +69,10 @@ public class AchievementCard : MonoBehaviour
         if (!canClaim) return; // اگر هنوز قابل دریافت نیست کاری نکن
 
         if (onClaim != null)
+        {
             onClaim(data); // خبر بده، اسکریپت اصلی طلا را می‌دهد و ذخیره می‌کند
+            BuyProcessEffect.instance.CloseEffectAudio();
+        }
+           
     }
 }

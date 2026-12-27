@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using RTLTMPro;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -174,7 +175,7 @@ public class Enemy : MonoBehaviour
     {
         GameObject myTextGameObject = Instantiate(rewardUI, Refs.I.MainCanvas.transform, false);
 
-        myTextGameObject.GetComponent<Text>().text = " + " + goldReward.ToString();
+        myTextGameObject.GetComponent<RTLTextMeshPro>().text = " + " + goldReward.ToString();
 
         myTextGameObject.SetActive(true);
 
