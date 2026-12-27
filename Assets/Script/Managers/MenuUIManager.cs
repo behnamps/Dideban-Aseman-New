@@ -68,6 +68,10 @@ public class MenuUIManager : MonoBehaviour
     // مرحله‌ای که الان پنجره‌اش باز است (-1 یعنی هیچ)
     private int currentLevel = -1;
 
+    [Header("ظاهر مراحل قفل‌شده")]
+    [Tooltip("این رنگ به‌صورت Tint روی رنگ اصلی دکمه‌های مراحل قفل‌شده اعمال می‌شود.")]
+    public Color lockedMissionColorTint = new Color(0.72f, 0.72f, 0.72f, 1f);
+
     // رنگ اصلی دکمه‌های انتخاب مأموریت برای بازگرداندن ظاهر مراحل آزاد
     private ColorBlock[] missionSelectionDefaultColors;
 
@@ -115,10 +119,6 @@ public class MenuUIManager : MonoBehaviour
         if (levels == null) return;
         if (levelIndex < 0 || levelIndex >= levels.Length) return;
         if (levels[levelIndex] == null) return;
-
-        // مرحله‌ای که شرط امتیازش فراهم نیست، از همین دکمه‌ی انتخاب هم باز نمی‌شود.
-        if (GetState(levels[levelIndex]) == LevelState.LockedByScore)
-            return;
 
         currentLevel = levelIndex;
 
@@ -214,7 +214,7 @@ public class MenuUIManager : MonoBehaviour
             return;
 
         int count = Mathf.Min(missionSelectionButtons.Length, levels.Length);
-        Color grayTint = new Color(0.72f, 0.72f, 0.72f, 1f);
+
 
         for (int i = 0; i < count; i++)
         {
@@ -234,11 +234,11 @@ public class MenuUIManager : MonoBehaviour
 
             if (GetState(info) == LevelState.LockedByScore)
             {
-                colors.normalColor *= grayTint;
-                colors.highlightedColor *= grayTint;
-                colors.pressedColor *= grayTint;
-                colors.selectedColor *= grayTint;
-                colors.disabledColor *= grayTint;
+                colors.normalColor *= lockedMissionColorTint;
+                colors.highlightedColor *= lockedMissionColorTint;
+                colors.pressedColor *= lockedMissionColorTint;
+                colors.selectedColor *= lockedMissionColorTint;
+                colors.disabledColor *= lockedMissionColorTint;
             }
 
             // برای مراحل آزاد/قابل خرید، رنگ اصلی دکمه حفظ می‌شود.
