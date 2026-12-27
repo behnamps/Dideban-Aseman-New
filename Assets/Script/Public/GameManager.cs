@@ -30,6 +30,12 @@ public class GameManager : MonoBehaviour
 
     private IEnumerator Start()
     {
+        // این پنل‌ها فقط با SetActive کنترل می‌شوند؛ CanvasGroup قدیمی غیرفعال شود.
+        DisableCanvasGroup(mainPanel);
+
+        if (MenuUIManager.instance != null)
+            DisableCanvasGroup(MenuUIManager.instance.missionSelectionPanel);
+
         // تشخیص بازگشت از بازی
         var currentStatus = SecurePrefs.GetInt("BackFromTheGame");
 
@@ -55,6 +61,17 @@ public class GameManager : MonoBehaviour
 
 
 
+
+    private void DisableCanvasGroup(GameObject target)
+    {
+        if (target == null)
+            return;
+
+        CanvasGroup canvasGroup = target.GetComponent<CanvasGroup>();
+
+        if (canvasGroup != null)
+            canvasGroup.enabled = false;
+    }
 
     public void CloseButton(GameObject window)
     {
