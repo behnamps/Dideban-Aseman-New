@@ -1,12 +1,33 @@
 using TMPro;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 // مدیر رابط کاربری منوی اصلی
 // روی یک آبجکت در صحنه‌ی منو (مثلاً MenuManager) قرار می‌گیرد
+
+[NoAutoStaticsCleanup]
 public class MenuUIManager : MonoBehaviour
 {
+
+    #region Singleton Instance
+
+    public static MenuUIManager instance;
+
+    private void Awake()
+    {
+        if (instance != null)
+        {
+            return;
+        }
+
+        instance = this;
+    }
+
+    #endregion
+
+
     [Header("مرحله‌ها (به ترتیب نمایش)")]
     public LevelData[] levels;
 

@@ -45,7 +45,7 @@ public class GameManager : MonoBehaviour
             // سپس پنجره‌ی آخرین مأموریت انتخاب‌شده را دوباره باز می‌کنیم.
             yield return null;
 
-            MenuUIManager menuUIManager = FindFirstObjectByType<MenuUIManager>();
+            MenuUIManager menuUIManager = MenuUIManager.instance;
             if (menuUIManager != null)
                 menuUIManager.RestoreLastSelectedMission();
         }
