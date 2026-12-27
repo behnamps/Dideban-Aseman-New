@@ -122,6 +122,10 @@ public class MenuUIManager : MonoBehaviour
         // پاپ‌آپ قوانین از مرحله‌ی قبلی باز نماند
         if (rulesPanel != null) rulesPanel.SetActive(false);
 
+        // پنل انتخاب مأموریت‌ها هنگام نمایش جزئیات مخفی شود.
+        if (GameManager.instance != null && GameManager.instance.mainPanel != null)
+            GameManager.instance.mainPanel.SetActive(false);
+
         missionPanel.SetActive(true);
         RefreshMissionPanel();
     }
@@ -131,6 +135,10 @@ public class MenuUIManager : MonoBehaviour
         currentLevel = -1;
         if (rulesPanel != null) rulesPanel.SetActive(false);
         missionPanel.SetActive(false);
+
+        // با بستن جزئیات، پنل انتخاب مأموریت‌ها دوباره نمایش داده شود.
+        if (GameManager.instance != null && GameManager.instance.mainPanel != null)
+            GameManager.instance.mainPanel.SetActive(true);
     }
 
     // باز و بسته کردن پاپ‌آپ قوانین
