@@ -1,4 +1,5 @@
-﻿using Unity.Scripting.LifecycleManagement;
+﻿using System.Collections;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -27,9 +28,8 @@ public class GameManager : MonoBehaviour
     public GameObject mainPanel;
 
 
-    private void Start()
+    private IEnumerator Start()
     {
-
         // تشخیص بازگشت از بازی
         var currentStatus = SecurePrefs.GetInt("BackFromTheGame");
 
@@ -40,8 +40,15 @@ public class GameManager : MonoBehaviour
             mainPanel.SetActive(true);
             SecurePrefs.SetInt("BackFromTheGame", 1);
             SecurePrefs.Save();
-        }
 
+            // صبر می‌کنیم Start اسکریپت‌های منو و پنل‌ها تمام شود،
+            // سپس پنجره‌ی آخرین مأموریت انتخاب‌شده را دوباره باز می‌کنیم.
+            yield return null;
+
+            MenuUIManager menuUIManager = FindFirstObjectByType<MenuUIManager>();
+            if (menuUIManager != null)
+                menuUIManager.RestoreLastSelectedMission();
+        }
     }
 
 
