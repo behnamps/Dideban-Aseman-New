@@ -42,8 +42,10 @@ public class GameManager : MonoBehaviour
         if (currentStatus == 2)
         {
             introPanel.SetActive(false);
+            mainPanel.SetActive(false);
+
+
             topPanel.SetActive(true);
-            mainPanel.SetActive(true);
             SecurePrefs.SetInt("BackFromTheGame", 1);
             SecurePrefs.Save();
 
