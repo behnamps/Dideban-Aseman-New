@@ -10,6 +10,11 @@ public class MenuUIManager : MonoBehaviour
     [Header("مرحله‌ها (به ترتیب نمایش)")]
     public LevelData[] levels;
 
+    [Header("دکمه‌های انتخاب مأموریت (به همان ترتیب مرحله‌ها)")]
+    public Button[] missionSelectionButtons;
+
+    private const string LastSelectedMissionKey = "LastSelectedMissionIndex";
+
     [Header("نمایش سکه و امتیاز")]
     public TMP_Text goldText;
     public TMP_Text scoreText;
@@ -71,6 +76,7 @@ public class MenuUIManager : MonoBehaviour
         if (shopPanel != null) shopPanel.SetActive(false);
 
         RefreshTopBar();
+        RefreshMissionSelectionButtons();
     }
 
     // ------------------------------------------------------------
@@ -83,7 +89,14 @@ public class MenuUIManager : MonoBehaviour
         if (levelIndex < 0 || levelIndex >= levels.Length) return;
         if (levels[levelIndex] == null) return;
 
+        // مرحله‌ای که شرط امتیازش فراهم نیست، از همین دکمه‌ی انتخاب هم باز نمی‌شود.
+        if (GetState(levels[levelIndex]) == LevelState.LockedByScore)
+            return;
+
         currentLevel = levelIndex;
+
+        SecurePrefs.SetInt(LastSelectedMissionKey, levelIndex);
+        SecurePrefs.Save();
 
         // پاپ‌آپ قوانین از مرحله‌ی قبلی باز نماند
         if (rulesPanel != null) rulesPanel.SetActive(false);
@@ -141,6 +154,29 @@ public class MenuUIManager : MonoBehaviour
             DataManager.UnlockLevel(info.levelId);
 
         return LevelState.Open;
+    }
+
+    // به‌روز کردن فعال/غیرفعال بودن دکمه‌های انتخاب مأموریت
+    // ترتیب این آرایه باید با آرایه‌ی levels یکسان باشد.
+    private void RefreshMissionSelectionButtons()
+    {
+        if (missionSelectionButtons == null || levels == null)
+            return;
+
+        int count = Mathf.Min(missionSelectionButtons.Length, levels.Length);
+
+        for (int i = 0; i < count; i++)
+        {
+            Button button = missionSelectionButtons[i];
+            LevelData info = levels[i];
+
+            if (button == null || info == null)
+                continue;
+
+            // مراحل قفل‌شده با امتیاز خاکستری و غیرقابل کلیک می‌شوند.
+            // مراحل قابل خرید همچنان فعال می‌مانند تا بازیکن جزئیات خرید را ببیند.
+            button.interactable = GetState(info) != LevelState.LockedByScore;
+        }
     }
 
     // ------------------------------------------------------------
@@ -315,12 +351,25 @@ public class MenuUIManager : MonoBehaviour
     private void OnDataChanged(int newValue)
     {
         RefreshTopBar();
+        RefreshMissionSelectionButtons();
         RefreshMissionPanel();
     }
 
     private void OnLevelUnlockedEvent(int levelId)
     {
+        RefreshMissionSelectionButtons();
         RefreshMissionPanel();
+    }
+
+    // GameManager هنگام بازگشت از مأموریت، آخرین مأموریت انتخاب‌شده را بازیابی می‌کند.
+    public void RestoreLastSelectedMission()
+    {
+        int lastIndex = SecurePrefs.GetInt(LastSelectedMissionKey, -1);
+
+        if (lastIndex < 0 || levels == null || lastIndex >= levels.Length)
+            return;
+
+        OpenMission(lastIndex);
     }
 
     // نمایش سکه و امتیاز در بالای منو
