@@ -10,8 +10,7 @@ public class MissionButton : MonoBehaviour
     public string sceneName;
 
     [Header("نمایش دکمه")]
-    public TMP_Text missionNumberTMPText;
-    public Text missionNumberText;
+    public TMP_Text missionText;
     public GameObject lockObject;
 
     private Button missionButton;
@@ -42,11 +41,8 @@ public class MissionButton : MonoBehaviour
 
     public void RefreshState()
     {
-        if (missionNumberTMPText != null)
-            missionNumberTMPText.text = missionNumber.ToString();
-
-        if (missionNumberText != null)
-            missionNumberText.text = missionNumber.ToString();
+        if (missionText != null)
+            missionText.text = "مرحله " + missionNumber.ToString();
 
         bool isUnlocked = missionNumber > 0 &&
                           missionNumber <= DataManager.HighestUnlockedMission;
