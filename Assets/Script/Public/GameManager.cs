@@ -26,6 +26,7 @@ public class GameManager : MonoBehaviour
     public GameObject introPanel;
     public GameObject topPanel;
     public GameObject mainPanel;
+    public GameObject missionSelectionPanel;
 
 
     private IEnumerator Start()
@@ -33,8 +34,7 @@ public class GameManager : MonoBehaviour
         // این پنل‌ها فقط با SetActive کنترل می‌شوند؛ CanvasGroup قدیمی غیرفعال شود.
         DisableCanvasGroup(mainPanel);
 
-        if (MenuUIManager.instance != null)
-            DisableCanvasGroup(MenuUIManager.instance.missionSelectionPanel);
+        DisableCanvasGroup(missionSelectionPanel);
 
         // تشخیص بازگشت از بازی
         var currentStatus = SecurePrefs.GetInt("BackFromTheGame");
@@ -49,13 +49,11 @@ public class GameManager : MonoBehaviour
             SecurePrefs.SetInt("BackFromTheGame", 1);
             SecurePrefs.Save();
 
-            // صبر می‌کنیم Start اسکریپت‌های منو و پنل‌ها تمام شود،
-            // سپس پنجره‌ی آخرین مأموریت انتخاب‌شده را دوباره باز می‌کنیم.
+            // پس از برگشت از مأموریت، فقط پنل انتخاب مأموریت‌ها نمایش داده می‌شود.
             yield return null;
 
-            MenuUIManager menuUIManager = MenuUIManager.instance;
-            if (menuUIManager != null)
-                menuUIManager.RestoreLastSelectedMission();
+            if (missionSelectionPanel != null)
+                missionSelectionPanel.SetActive(true);
         }
     }
 
