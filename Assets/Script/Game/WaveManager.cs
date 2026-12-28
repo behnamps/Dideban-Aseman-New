@@ -38,9 +38,10 @@ public class WaveManager : MonoBehaviour
         [Tooltip("Prefab باید در EnemyPM هم Pool داشته باشد.")]
         public GameObject prefab;
 
+        [FormerlySerializedAs("totalCount")]
         [Min(0)]
-        [Tooltip("تعداد کل این دشمن در کل مرحله؛ این عدد در تمام موج‌ها حفظ می‌شود.")]
-        public int totalCount = 0;
+        [Tooltip("حداکثر تعداد این دشمن در کل مرحله؛ صفر یعنی این دشمن در مرحله حضور ندارد. سیستم به‌صورت تصادفی حداقل ۲ و حداکثر این مقدار را انتخاب می‌کند.")]
+        public int maxCount = 0;
     }
 
     private class EnemyGroup
@@ -56,7 +57,6 @@ public class WaveManager : MonoBehaviour
     private class Wave
     {
         public List<EnemyGroup> groups = new List<EnemyGroup>();
-        public float delayAfterWave;
         public WavePattern pattern;
     }
 
@@ -88,18 +88,16 @@ public class WaveManager : MonoBehaviour
         WavePattern.ProgressiveAssault
     };
 
-    [Header("زمان‌بندی اسپاون")]
-    [Min(0f)] public float firstWaveDelay = 3f;
+    [Header("فاصله شروع موج‌ها")]
+    [Min(0f)]
+    [FormerlySerializedAs("firstWaveDelay")]
+    [Tooltip("همین فاصله هم قبل از موج اول و هم پس از پایان هر موج و پاک‌سازی دشمنان، برای شروع موج بعدی استفاده می‌شود.")]
+    [SerializeField] private float waveInterval = 2f;
 
     [Min(0f)] [SerializeField] private float minDelayBetweenSpawns = 0.4f;
     [Min(0f)] [SerializeField] private float maxDelayBetweenSpawns = 1f;
 
-    [Min(0f)] [SerializeField] private float minDelayAfterWave = 3f;
-    [Min(0f)] [SerializeField] private float maxDelayAfterWave = 6f;
-
     [Header("تنظیمات گروه‌های حمله")]
-    [Min(1)] [SerializeField] private int maxEnemiesPerGroup = 5;
-
     [Min(0f)]
     [Tooltip("فاصله ورود دشمنان داخل هر گروه Burst؛ مقدار کم باعث هجوم سریع‌تر می‌شود.")]
     [SerializeField] private float burstSpawnInterval = 0.08f;
@@ -205,7 +203,7 @@ public class WaveManager : MonoBehaviour
 
         foreach (EnemyRosterEntry entry in enemyRoster)
         {
-            if (entry == null || entry.prefab == null || entry.totalCount <= 0)
+            if (entry == null || entry.prefab == null || entry.maxCount <= 0)
                 continue;
 
             if (!EnemyPM.instance.TryGetPoolKey(entry.prefab, out string key))
@@ -220,8 +218,13 @@ public class WaveManager : MonoBehaviour
                 validEnemyKeys.Add(key);
             }
 
-            // اگر یک Prefab دوبار در Roster ثبت شده باشد، تعدادها با هم جمع می‌شوند.
-            enemyTotalsByKey[key] += entry.totalCount;
+            // تعداد هر نوع دشمن در هر اجرای مرحله تصادفی انتخاب می‌شود.
+            // مقدار صفر دشمن را غیرفعال می‌کند؛ مقدارهای ۱ و ۲ هر دو حداقل ۲ می‌سازند.
+            int effectiveMax = Mathf.Max(2, entry.maxCount);
+            int selectedCount = Random.Range(2, effectiveMax + 1);
+
+            // اگر یک Prefab دوبار در Roster ثبت شده باشد، انتخاب‌های تصادفی آن‌ها جمع می‌شوند.
+            enemyTotalsByKey[key] += selectedCount;
         }
 
         totalEnemies = 0;
@@ -523,10 +526,6 @@ public class WaveManager : MonoBehaviour
     private Wave GenerateWave(Dictionary<string, int> enemyCounts)
     {
         Wave wave = new Wave();
-        wave.delayAfterWave = Random.Range(
-            Mathf.Min(minDelayAfterWave, maxDelayAfterWave),
-            Mathf.Max(minDelayAfterWave, maxDelayAfterWave)
-        );
 
         WavePattern pattern = ChoosePattern(enemyCounts);
         wave.pattern = pattern;
@@ -618,14 +617,11 @@ public class WaveManager : MonoBehaviour
             string key = keys[i];
             int remainingOfType = enemyCounts[key];
 
-            while (remainingOfType > 0)
+            if (remainingOfType > 0)
             {
-                int groupCount = Mathf.Min(maxEnemiesPerGroup, remainingOfType);
-                remainingOfType -= groupCount;
-                totalRemaining -= groupCount;
-
+                totalRemaining -= remainingOfType;
                 float pause = totalRemaining > 0 ? RandomGroupPause() : 0f;
-                AddGroup(wave, key, groupCount, -1f, pause);
+                AddGroup(wave, key, remainingOfType, -1f, pause);
             }
         }
     }
@@ -696,11 +692,10 @@ public class WaveManager : MonoBehaviour
             string key = choices[Random.Range(0, choices.Count)];
             int available = remaining[key];
 
-            int desiredGroupSize = maxEnemiesPerGroup > 1
-                ? Random.Range(2, maxEnemiesPerGroup + 1)
+            // اندازه هر Burst با توجه به تعداد باقی‌مانده همان دشمن انتخاب می‌شود؛ سقف مصنوعی ندارد.
+            int groupCount = available > 1
+                ? Random.Range(2, available + 1)
                 : 1;
-
-            int groupCount = Mathf.Min(available, desiredGroupSize);
             remaining[key] -= groupCount;
             totalRemaining -= groupCount;
 
@@ -721,7 +716,8 @@ public class WaveManager : MonoBehaviour
 
         while (totalRemaining > 0)
         {
-            int desiredGroupSize = Mathf.Min(groupIndex + 1, maxEnemiesPerGroup);
+            // گروه‌ها به‌تدریج بزرگ می‌شوند و به سقف ثابت محدود نیستند.
+            int desiredGroupSize = groupIndex + 1;
             List<string> choices = GetKeysWithAtLeast(remaining, desiredGroupSize);
 
             if (choices.Count == 0)
@@ -872,8 +868,8 @@ public class WaveManager : MonoBehaviour
 
     private IEnumerator RunWaves()
     {
-        if (firstWaveDelay > 0f)
-            yield return new WaitForSeconds(firstWaveDelay);
+        if (waveInterval > 0f)
+            yield return new WaitForSeconds(waveInterval);
 
         if (MissionHasEnded())
             yield break;
@@ -941,8 +937,8 @@ public class WaveManager : MonoBehaviour
                 }
             }
 
-            if (wave.delayAfterWave > 0f)
-                yield return new WaitForSeconds(wave.delayAfterWave);
+            if (waveInterval > 0f)
+                yield return new WaitForSeconds(waveInterval);
 
             if (MissionHasEnded())
                 yield break;
@@ -1082,25 +1078,21 @@ public class WaveManager : MonoBehaviour
         minWaveCount = Mathf.Max(1, minWaveCount);
         maxWaveCount = Mathf.Max(minWaveCount, maxWaveCount);
 
-        maxEnemiesPerGroup = Mathf.Max(1, maxEnemiesPerGroup);
         burstSpawnInterval = Mathf.Max(0f, burstSpawnInterval);
 
         minDelayBetweenSpawns = Mathf.Max(0f, minDelayBetweenSpawns);
         maxDelayBetweenSpawns = Mathf.Max(minDelayBetweenSpawns, maxDelayBetweenSpawns);
 
-        minDelayAfterWave = Mathf.Max(0f, minDelayAfterWave);
-        maxDelayAfterWave = Mathf.Max(minDelayAfterWave, maxDelayAfterWave);
-
         minGroupPause = Mathf.Max(0f, minGroupPause);
         maxGroupPause = Mathf.Max(minGroupPause, maxGroupPause);
-        firstWaveDelay = Mathf.Max(0f, firstWaveDelay);
+        waveInterval = Mathf.Max(0f, waveInterval);
 
         if (enemyRoster != null)
         {
             foreach (EnemyRosterEntry entry in enemyRoster)
             {
                 if (entry != null)
-                    entry.totalCount = Mathf.Max(0, entry.totalCount);
+                    entry.maxCount = Mathf.Max(0, entry.maxCount);
             }
         }
 
