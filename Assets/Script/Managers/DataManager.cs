@@ -16,6 +16,8 @@ public static class DataManager
     private const string ScoreKey = "score";
     private const string UpgradeLevelPrefix = "upgrade_level_";
     private const string LevelUnlockedPrefix = "level_unlocked_";
+    private const string HighestUnlockedMissionKey = "highest_unlocked_mission";
+    private const string SelectedMissionKey = "selected_mission";
     private const string GiftGivenKey = "first_gift_given";
 
     // کلیدهای دستاوردها
@@ -228,6 +230,46 @@ public static class DataManager
     private static bool IsValidUpgrade(int upgradeId)
     {
         return upgradeId >= 0 && upgradeId < UpgradeCount;
+    }
+
+    // ------------------------------------------------------------
+    // پیشرفت مأموریت‌های جدید
+    // ------------------------------------------------------------
+
+    // بالاترین شماره مأموریتی که بازیکن اجازه‌ی ورود به آن را دارد.
+    // مأموریت اول از ابتدا باز است.
+    public static int HighestUnlockedMission
+    {
+        get { return Mathf.Max(1, SecurePrefs.GetInt(HighestUnlockedMissionKey, 1)); }
+    }
+
+    // شماره‌ی مأموریتی که بازیکن برای اجرای فعلی انتخاب کرده است.
+    public static int SelectedMission
+    {
+        get { return Mathf.Max(1, SecurePrefs.GetInt(SelectedMissionKey, 1)); }
+    }
+
+    public static void SelectMission(int missionNumber)
+    {
+        if (missionNumber < 1) return;
+
+        SecurePrefs.SetInt(SelectedMissionKey, missionNumber);
+        SecurePrefs.Save();
+    }
+
+    // فقط با تمام کردن مأموریتِ مرزی، مأموریت بعدی باز می‌شود.
+    // تکرار مأموریت‌های قبلی هرگز پیشرفت را جلو نمی‌برد.
+    public static void CompleteMission(int completedMission)
+    {
+        if (completedMission < 1) return;
+
+        int highestUnlocked = HighestUnlockedMission;
+
+        if (completedMission != highestUnlocked)
+            return;
+
+        SecurePrefs.SetInt(HighestUnlockedMissionKey, completedMission + 1);
+        SecurePrefs.Save();
     }
 
     // ------------------------------------------------------------
