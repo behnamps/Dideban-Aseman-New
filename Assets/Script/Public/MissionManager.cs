@@ -107,6 +107,11 @@ public class MissionManager : MonoBehaviour
         activePause = false;
         Time.timeScale = 1f;
 
+        // فقط مأموریتی که واقعاً انتخاب و اجرا شده، مبنای باز شدن مأموریت بعدی است.
+        // اجرای دوباره‌ی مأموریت‌های قبلی، پیشرفت را جلو نمی‌برد.
+        if (won)
+            DataManager.CompleteMission(DataManager.SelectedMission);
+
         // ثبت پاداش و امتیاز فقط یک بار و فقط برای برد یا باخت واقعی
         if (RoundManager.Instance != null)
             RoundManager.Instance.EndRound(won);

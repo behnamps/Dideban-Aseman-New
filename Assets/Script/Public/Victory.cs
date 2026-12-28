@@ -24,14 +24,22 @@ public class Victory : MonoBehaviour
             Set(enemyGoldText, FormatReward(round.LastEnemyGold));
             Set(stageGoldText, FormatReward(round.LastStageGold));
             Set(totalGoldText, FormatReward(round.LastGold));
-            Set(scoreChangeText, FormatSigned(round.LastScoreChange));
-            Set(currentScoreText, round.LastScoreAfter.ToString());
+            // نمایش Score فعلاً در پنل‌های برد و باخت غیرفعال است؛
+            // محاسبه و ذخیره‌ی امتیاز در DataManager بدون تغییر باقی می‌ماند.
+            Hide(scoreChangeText);
+            Hide(currentScoreText);
         }
 
         private static void Set(TMP_Text target, string value)
         {
             if (target != null)
                 target.text = value;
+        }
+
+        private static void Hide(TMP_Text target)
+        {
+            if (target != null)
+                target.gameObject.SetActive(false);
         }
 
         private static string FormatReward(int value)
