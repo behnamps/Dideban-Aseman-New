@@ -38,9 +38,13 @@ public class WaveManager : MonoBehaviour
         [Tooltip("Prefab باید در EnemyPM هم Pool داشته باشد.")]
         public GameObject prefab;
 
+        [Min(1)]
+        [Tooltip("حداقل تعداد این دشمن در کل مرحله؛ وقتی Max Count بیشتر از صفر باشد استفاده می‌شود.")]
+        public int minCount = 2;
+
         [FormerlySerializedAs("totalCount")]
         [Min(0)]
-        [Tooltip("حداکثر تعداد این دشمن در کل مرحله؛ صفر یعنی این دشمن در مرحله حضور ندارد. سیستم به‌صورت تصادفی حداقل ۲ و حداکثر این مقدار را انتخاب می‌کند.")]
+        [Tooltip("حداکثر تعداد این دشمن در کل مرحله؛ صفر یعنی این دشمن در مرحله حضور ندارد. تعداد نهایی به‌صورت یکنواخت بین Min Count و Max Count انتخاب می‌شود.")]
         public int maxCount = 0;
     }
 
@@ -176,7 +180,7 @@ public class WaveManager : MonoBehaviour
         while (EnemyPM.instance == null || !EnemyPM.instance.IsReady)
             yield return null;
 
-        if (!GenerateWaves(false))
+        if (!GenerateWaves())
             yield break;
 
         yield return new WaitForSeconds(2f);
@@ -187,7 +191,7 @@ public class WaveManager : MonoBehaviour
     }
 
     // تعداد کل هر نوع دشمن از Enemy Roster خوانده می‌شود و بین موج‌ها تقسیم می‌شود.
-    private bool GenerateWaves(bool logPlan)
+    private bool GenerateWaves()
     {
         hasGeneratedWaves = false;
         validEnemyKeys.Clear();
@@ -218,10 +222,9 @@ public class WaveManager : MonoBehaviour
                 validEnemyKeys.Add(key);
             }
 
-            // تعداد هر نوع دشمن در هر اجرای مرحله تصادفی انتخاب می‌شود.
-            // مقدار صفر دشمن را غیرفعال می‌کند؛ مقدارهای ۱ و ۲ هر دو حداقل ۲ می‌سازند.
-            int effectiveMax = Mathf.Max(2, entry.maxCount);
-            int selectedCount = Random.Range(2, effectiveMax + 1);
+            // تعداد هر نوع دشمن به‌صورت یکنواخت از بازه Min Count تا Max Count انتخاب می‌شود.
+            int effectiveMin = Mathf.Clamp(entry.minCount, 1, entry.maxCount);
+            int selectedCount = Random.Range(effectiveMin, entry.maxCount + 1);
 
             // اگر یک Prefab دوبار در Roster ثبت شده باشد، انتخاب‌های تصادفی آن‌ها جمع می‌شوند.
             enemyTotalsByKey[key] += selectedCount;
@@ -271,9 +274,6 @@ public class WaveManager : MonoBehaviour
         MissionManager.instance.AllEnemys = totalEnemies;
         MissionManager.instance.SetEnemyUI(totalEnemies);
         hasGeneratedWaves = true;
-
-        if (logPlan)
-            LogGeneratedWavePlan(waveCount);
 
         return true;
     }
@@ -843,13 +843,17 @@ public class WaveManager : MonoBehaviour
         if (hasStarted)
             return;
 
-        // برنامه حمله هنگام فشردن شروع دوباره ساخته می‌شود تا آخرین تنظیمات
-        // Inspector (از جمله Distribution Mode) حتماً در همین اجرا اعمال شود.
-        if (!GenerateWaves(true))
+        // از همان برنامه‌ای استفاده می‌کنیم که پیش از نمایش دکمه شروع
+        // ساخته شده و تعداد آن در UI نمایش داده شده است؛ اینجا نباید دوباره تصادفی‌سازی شود.
+        if (!hasGeneratedWaves || generatedWaves.Count == 0)
         {
-            startButton.interactable = true;
+            Debug.LogError("WaveManager: برنامه موج‌ها پیش از شروع آماده نیست.", this);
+            SetInfo("برنامه موج‌ها آماده نیست");
+            startButton.interactable = false;
             return;
         }
+
+        LogGeneratedWavePlan(generatedWaves.Count);
 
         hasStarted = true;
         startButton.interactable = false;
@@ -1092,7 +1096,18 @@ public class WaveManager : MonoBehaviour
             foreach (EnemyRosterEntry entry in enemyRoster)
             {
                 if (entry != null)
+                {
                     entry.maxCount = Mathf.Max(0, entry.maxCount);
+
+                    // برای داده‌های قدیمی که هنوز Min Count ندارند، مقدار پیش‌فرض ۲ حفظ می‌شود.
+                    if (entry.minCount < 1)
+                        entry.minCount = 2;
+
+                    // اگر حداقل از حداکثر بیشتر شود، حداقل با حداکثر برابر می‌شود.
+                    // Max Count صفر یعنی دشمن غیرفعال است؛ در این حالت Min Count حفظ می‌شود.
+                    if (entry.maxCount > 0)
+                        entry.minCount = Mathf.Min(entry.minCount, entry.maxCount);
+                }
             }
         }
 
