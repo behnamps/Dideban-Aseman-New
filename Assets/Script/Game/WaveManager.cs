@@ -1070,7 +1070,7 @@ public class WaveManager : MonoBehaviour
                 enemyRoster.Add(new EnemyRosterEntry
                 {
                     prefab = prefab,
-                    totalCount = 0
+                    maxCount = 0
                 });
             }
         }
