@@ -1098,7 +1098,10 @@ public class WaveManager : MonoBehaviour
                 if (entry != null)
                 {
                     entry.maxCount = Mathf.Max(0, entry.maxCount);
-                    entry.minCount = Mathf.Max(1, entry.minCount);
+
+                    // برای داده‌های قدیمی که هنوز Min Count ندارند، مقدار پیش‌فرض ۲ حفظ می‌شود.
+                    if (entry.minCount < 1)
+                        entry.minCount = 2;
 
                     // اگر حداقل از حداکثر بیشتر شود، حداقل با حداکثر برابر می‌شود.
                     // Max Count صفر یعنی دشمن غیرفعال است؛ در این حالت Min Count حفظ می‌شود.
